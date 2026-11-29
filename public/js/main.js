@@ -6671,7 +6671,7 @@ function padEnd(r) {
   $('#pad-res-new').hidden = !isNew;
   $('#pad-res-stats').innerHTML =
     `<div class="p2-res-acc"><span>실수</span><b>${r.miss}</b><span>최대 콤보</span><b>${r.maxCombo}</b></div>` +
-    `<div class="p2-res-acc"><span>주사위</span><b>${r.cells}</b><span>1초에</span><b>${r.speed.toFixed(1)}개</b></div>`;
+    `<div class="p2-res-acc"><span>주사위</span><b>${r.cells}개 · ${r.taps}번</b><span>1초에</span><b>${r.speed.toFixed(1)}번</b></div>`;
   const el = $('#pad-res-score');
   const t0 = performance.now();
   const step = () => {

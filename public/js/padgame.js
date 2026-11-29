@@ -1,7 +1,8 @@
 // 🥁 쿵짝 패드 (2026-11-28 미리보기, 운영자만 /?pad=okay)
 //   11-28 사용자 '박자 맞추기 너무 어려워, 영상처럼 한 주사위가 반복되다 딴 거 나오게, 터치 한 번이 주사위 하나 채우게'
-//   → 박자 판정 없음. 위 주사위 칸을 왼쪽→오른쪽, 위→아래 순서로, 맞는 패드를 누를 때마다 한 칸씩 채움
-//     (다 채운 줄은 위로 밀려 올라감). 틀린 패드 = 실수(칸은 그대로, 빨갛게 흔들림·콤보 끊김)
+//   → 박자 판정 없음. 위 주사위 칸을 왼쪽→오른쪽, 위→아래 순서로 채움 (다 채운 줄은 위로 밀려 올라감)
+//     같은 사용자 '눈금 2개면 2번 쳐야 넘어가게' → 맞는 패드 한 번 = 눈 하나(노랗게), 눈을 다 채우면 다음 주사위
+//     틀린 패드 = 실수(채운 눈은 그대로, 빨갛게 흔들림·콤보 끊김)
 //   노래는 내가 치는 만큼 흐름: 맞게 누를 때마다 곡 멜로디 다음 음 + 화음 + 왼손 베이스 (피아노), 패드 드럼 소리도 같이
 //   주사위: 쿵 눈 1(주황) · 짝 눈 2(초록) · 챙 눈 3(파랑) — 8마디마다 '주로 나오는 주사위'가 바뀌고,
 //           쉬움 = 4마디 첫 음·멜로디 꼭대기 음만 다른 것 · 보통 = + 바닥 음 · 어려움 = + 홀수 마디 첫 음, 앞 칸 색 없음(눈 개수만)
@@ -28,7 +29,7 @@ const FONT = "Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif
 const font = (px) => `${Math.round(px)}px ${FONT}`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/** 곡 → 주사위 목록 [{ i, pad, midi, bar, step, len, odd }] (멜로디 음 하나 = 주사위 하나) */
+/** 곡 → 주사위 목록 [{ i, pad, need, got, notes, bar, odd }] (눈 수 = 누를 횟수, 한 번 = 멜로디 음 하나) */
 export function padChart(level, diffId = 'normal') {
   const diff = PAD_DIFFS.find((d) => d.id === diffId) || PAD_DIFFS[1];
   // 멜로디가 곡(채보)보다 짧으면 되풀이 (게임 반주처럼)
@@ -38,22 +39,35 @@ export function padChart(level, diffId = 'normal') {
   const notes = [];
   for (let r = 0; mel.length && r * mel.length < bars; r++)
     for (const n of one) if (n.bar + r * mel.length < bars) notes.push({ ...n, bar: n.bar + r * mel.length });
-  const cells = notes.map((n, i) => {
-    const main = MAIN_ORDER[Math.floor(n.bar / PAD_SEG_BARS) % MAIN_ORDER.length];
+  // 음마다 '여기서 다른 주사위가 나올 만한가' (0 = 아님, 1·2 = 주로 나오는 것에서 몇 칸 옆)
+  const shifts = notes.map((n, i) => {
     const prev = notes[i - 1];
     const next = notes[i + 1];
     const phraseStart = n.step === 0 && n.bar % 4 === 0 && n.bar % PAD_SEG_BARS !== 0;
-    const barStart = n.step === 0;
     const peak = prev && next && n.midi - prev.midi >= 2 && n.midi - next.midi >= 2;
     const valley = prev && next && prev.midi - n.midi >= 2 && next.midi - n.midi >= 2;
-    let shift = 0;
-    if (phraseStart) shift = 1;
-    else if (peak) shift = 1;
-    else if (diff.id !== 'easy' && valley) shift = 2;
-    else if (diff.id === 'hard' && barStart && n.bar % 2 === 1) shift = 2;
-    return { i, pad: (main + shift) % 3, midi: n.midi, bar: n.bar, step: n.step, len: n.len, odd: shift > 0 };
+    if (phraseStart || peak) return 1;
+    if (diff.id !== 'easy' && valley) return 2;
+    if (diff.id === 'hard' && n.step === 0 && n.bar % 2 === 1) return 2;
+    return 0;
   });
-  return { cells, hint: diff.hint, diff: diff.id };
+  // 주사위 하나 = 눈 수만큼 누름, 누를 때마다 멜로디 다음 음 → 주사위는 멜로디 음을 눈 수만큼 가져감
+  const cells = [];
+  let odd = false;
+  for (let j = 0; j < notes.length; ) {
+    const main = MAIN_ORDER[Math.floor(notes[j].bar / PAD_SEG_BARS) % MAIN_ORDER.length];
+    let shift = 0;
+    // 바로 앞 주사위가 다른 거였으면 이번엔 주로 나오는 걸로 (다른 게 연달아 나오지 않게)
+    if (!odd) for (let k = j; k < Math.min(notes.length, j + PADS[main].shape); k++) if (shifts[k]) { shift = shifts[k]; break; }
+    let pad = (main + shift) % 3;
+    const left = notes.length - j;
+    if (PADS[pad].shape > left) pad = left === 1 ? 0 : 1; // 끝에 남은 음 수에 맞는 주사위
+    const need = PADS[pad].shape;
+    odd = shift > 0;
+    cells.push({ i: cells.length, pad, need, got: 0, notes: notes.slice(j, j + need), bar: notes[j].bar, odd });
+    j += need;
+  }
+  return { cells, taps: notes.length, hint: diff.hint, diff: diff.id };
 }
 
 /** 실수 수 → 별 0~3 */
@@ -77,16 +91,16 @@ export const PIPS = [
   [[-0.55, -0.55], [0, 0], [0.55, 0.55]],
 ];
 
-/** 주사위 눈 그리기 (cx, cy 가운데, r = 면 반지름) */
-export function drawShape(g, pips, cx, cy, r, color) {
+/** 주사위 눈 그리기 (cx, cy 가운데, r = 면 반지름). 앞에서 filled 개는 fillColor 로 (채운 눈) */
+export function drawShape(g, pips, cx, cy, r, color, filled = 0, fillColor = color) {
   const pr = r * (pips === 1 ? 0.34 : 0.25);
-  g.fillStyle = color;
-  g.beginPath();
-  for (const [dx, dy] of PIPS[pips - 1] || PIPS[0]) {
-    g.moveTo(cx + dx * r + pr, cy + dy * r);
-    g.arc(cx + dx * r, cy + dy * r, pr, 0, Math.PI * 2);
-  }
-  g.fill();
+  (PIPS[pips - 1] || PIPS[0]).forEach(([dx, dy], k) => {
+    const on = k < filled;
+    g.fillStyle = on ? fillColor : color;
+    g.beginPath();
+    g.arc(cx + dx * r, cy + dy * r, pr * (on ? 1.18 : 1), 0, Math.PI * 2);
+    g.fill();
+  });
 }
 
 function rr(g, x, y, w, h, r) {
@@ -112,6 +126,8 @@ export class PadGame {
     this.rows = Math.ceil(this.cells.length / PAD_COLS);
     this.idx = 0; // 다음에 채울 주사위
     this.miss = 0;
+    this.taps = 0; // 맞게 누른 수 (= 채운 눈 수)
+    this.totalTaps = ch.taps;
     this.combo = 0;
     this.maxCombo = 0;
     this.t0 = 0; // 시계가 흐르기 시작한 때 (첫 터치·이어 하기)
@@ -239,18 +255,24 @@ export class PadGame {
       this._sound(null, pad);
       return 'miss';
     }
-    c.done = true;
-    c.at = now;
-    this.idx++;
+    // 맞는 패드: 눈 하나 채움 → 눈을 다 채우면 다음 주사위
+    const n = c.notes[c.got];
+    c.got++;
+    c.pipAt = now;
+    this.taps++;
     this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.padFx[pad] = { at: now, ok: true };
-    this._sound(c, pad);
+    this._sound(n, pad);
+    if (c.got < c.need) return 'pip';
+    c.done = true;
+    c.at = now;
+    this.idx++;
     if (this.idx >= this.cells.length) this._finish(now);
     return 'ok';
   }
 
-  /** 맞으면 패드 드럼 + 멜로디 음 + 화음 + 왼손, 틀리면 드럼만 */
+  /** 맞으면 패드 드럼 + 멜로디 음(c = 음) + 화음 + 왼손, 틀리면 드럼만 */
   _sound(c, pad) {
     const a = this.audio;
     try {
@@ -272,12 +294,13 @@ export class PadGame {
     return {
       time,
       cells: this.cells.length,
+      taps: this.taps,
       miss: this.miss,
       maxCombo: this.maxCombo,
       stars: padStars(this.miss),
       grade: padGrade(this.miss),
       full: this.miss === 0,
-      speed: time > 0 ? this.cells.length / time : 0,
+      speed: time > 0 ? this.taps / time : 0,
       diff: this.diff,
     };
   }
@@ -331,7 +354,8 @@ export class PadGame {
       const shake = cur ? now - this.shakeAt : 1e9;
       const bad = shake < 260;
       if (bad) x += Math.sin(shake / 22) * cell * 0.07 * (1 - shake / 260);
-      const pop = c.done ? 1 + 0.14 * Math.max(0, 1 - since / 160) : 1;
+      const pipSince = c.got && !c.done ? now - c.pipAt : 1e9;
+      const pop = c.done ? 1 + 0.14 * Math.max(0, 1 - since / 160) : 1 + 0.07 * Math.max(0, 1 - pipSince / 120);
       const cx = x + cell / 2;
       const cy = y + cell / 2;
       const s = cell * pop;
@@ -358,7 +382,8 @@ export class PadGame {
         g.globalAlpha = 1;
       }
       g.restore();
-      drawShape(g, p.shape, cx, cy, s * 0.36, c.done ? 'rgba(20,20,40,0.75)' : '#ffffff');
+      // 눈: 채운 건 노랗게 (한 번 누를 때마다 하나씩), 다 채우면 주사위 색 바탕에 진한 눈
+      drawShape(g, p.shape, cx, cy, s * 0.36, c.done ? 'rgba(20,20,40,0.75)' : '#ffffff', c.done ? 0 : c.got, '#ffd84a');
       // 채운 순간 반짝 고리
       if (since < 300) {
         const k = since / 300;
@@ -391,7 +416,7 @@ export class PadGame {
       g.font = font(Math.min(20, this.W * 0.045));
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('하얀 테두리 주사위와 같은 눈 패드를 눌러요', this.W / 2, this.padTop - this.H * 0.035);
+      g.fillText('같은 눈 패드를 눈 개수만큼 눌러요', this.W / 2, this.padTop - this.H * 0.035);
     }
   }
 
@@ -458,7 +483,7 @@ export class PadGame {
       g.font = font(this.hudH * 0.3);
       g.fillText(`${this.combo} COMBO`, W / 2, this.hudH + this.H * 0.012);
     }
-    const k = this.idx / this.cells.length;
+    const k = this.taps / this.totalTaps;
     g.fillStyle = 'rgba(255,255,255,0.12)';
     g.fillRect(0, this.hudH * 0.92, W, 3);
     g.fillStyle = '#ffb347';
