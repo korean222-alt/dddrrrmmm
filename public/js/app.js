@@ -5066,6 +5066,27 @@ const FONT = "Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif
 const font = (px) => `${Math.round(px)}px ${FONT}`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+/**
+ * 🎵 멜로디가 멈추는 자리 (2026-11-29 사용자 '박자에 한번 멈추고 몇 초 뒤 다시 시작하는데, 주사위 3인데 2에서 멈추니까 좀 그래')
+ *   gap[i] = i 번째 음 뒤에 멈춤(긴 음·쉼)이 있음 = 다음 음까지 이 곡 보통 간격의 1.75배(최소 6칸 = 점4분) 넘음.
+ *   주사위는 이 자리를 넘어가지 않게, 멈춤 앞에서 남은 음 수(1·2)에 맞는 주사위로 끝냄 → 멈추는 자리에 딱!
+ */
+const notePos = (n) => n.bar * 16 + n.step;
+function melodyGaps(notes) {
+  const ioi = notes.slice(1).map((n, i) => notePos(n) - notePos(notes[i]));
+  const med = [...ioi].sort((a, b) => a - b)[Math.floor(ioi.length / 2)] || 4;
+  const th = Math.max(6, med * 1.75);
+  return notes.map((n, i) => (i < ioi.length ? ioi[i] >= th : true));
+}
+/** j 번째 음부터 다음 멈춤까지 음이 몇 개 남았나 (멈춤 앞 음까지 셈) */
+function untilGap(gaps, j) {
+  let k = j;
+  while (k < gaps.length - 1 && !gaps[k]) k++;
+  return k - j + 1;
+}
+/** 남은 음 수 r 보다 눈이 많은 주사위면 r 에 맞는 주사위로 (1 → 쿵, 2 → 짝) */
+const fitPad = (pad, r) => (PADS[pad].shape > r ? (r <= 1 ? 0 : 1) : pad);
+
 /** 곡 → 주사위 목록 [{ i, pad, need, got, notes, bar, odd }] (눈 수 = 누를 횟수, 한 번 = 멜로디 음 하나) */
 function padChart(level, diffId = 'normal') {
   const diff = PAD_DIFFS.find((d) => d.id === diffId) || PAD_DIFFS[1];
@@ -5089,6 +5110,7 @@ function padChart(level, diffId = 'normal') {
     return 0;
   });
   // 주사위 하나 = 눈 수만큼 누름, 누를 때마다 멜로디 다음 음 → 주사위는 멜로디 음을 눈 수만큼 가져감
+  const gaps = melodyGaps(notes);
   const cells = [];
   let odd = false;
   for (let j = 0; j < notes.length; ) {
@@ -5096,11 +5118,10 @@ function padChart(level, diffId = 'normal') {
     let shift = 0;
     // 바로 앞 주사위가 다른 거였으면 이번엔 주로 나오는 걸로 (다른 게 연달아 나오지 않게)
     if (!odd) for (let k = j; k < Math.min(notes.length, j + PADS[main].shape); k++) if (shifts[k]) { shift = shifts[k]; break; }
-    let pad = (main + shift) % 3;
-    const left = notes.length - j;
-    if (PADS[pad].shape > left) pad = left === 1 ? 0 : 1; // 끝에 남은 음 수에 맞는 주사위
+    // 끝·멈춤 앞에 남은 음 수에 맞는 주사위 (주사위가 멈춤을 넘어가지 않게)
+    const pad = fitPad((main + shift) % 3, untilGap(gaps, j));
     const need = PADS[pad].shape;
-    odd = shift > 0;
+    odd = pad !== main && !odd;
     cells.push({ i: cells.length, pad, need, got: 0, notes: notes.slice(j, j + need), bar: notes[j].bar, odd });
     j += need;
   }
@@ -5117,7 +5138,7 @@ function padChart(level, diffId = 'normal') {
 const PAD_STAGES = [
   { song: 1, main: 1, hit: 0, every: 8, at: 'end', cells: 32 },
   { song: 3, main: 1, hit: 0, every: 4, at: 'end', cells: 32 },
-  { song: 5, main: 2, hit: 0, every: 8, at: 'end', cells: 32 },
+  { song: 9, main: 2, hit: 0, every: 8, at: 'end', cells: 32 }, // 11-29 성자들의 행진은 멈춤이 잦아(2음마다) 챙이 쭉 못 이어져서 산왕으로
   { song: 2, main: 2, hit: 1, every: 4, at: 'end', cells: 36 },
   { song: 7, main: 1, hit: 2, every: 8, at: 'mix', cells: 36 },
   { song: 4, main: 0, hit: 2, every: 6, at: 'mix', cells: 40 },
@@ -5144,17 +5165,26 @@ function padStageChart(level, n) {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const mains = Array.isArray(sg.main) ? sg.main : [sg.main];
   const it = melodyLoop(level);
+  const all = [];
+  for (let j = 0; j < sg.cells * 3 + 4; j++) {
+    const x = it.next().value;
+    if (!x) break;
+    all.push(x);
+  }
+  const gaps = melodyGaps(all);
   const cells = [];
   let other = 0;
   let spot = -1;
-  for (let i = 0; i < sg.cells; i++) {
+  let hitIn = -1; // 이 묶음에서 이미 딱이 나왔나 (멈춤 때문에 나온 것 포함)
+  let at = 0;
+  for (let i = 0; i < sg.cells && at < all.length; i++) {
     const g = Math.floor(i / sg.every);
     const k = i % sg.every;
     if (k === 0) spot = sg.at === 'end' ? sg.every - 1 : 1 + Math.floor(rnd() * (sg.every - 1));
     const main = mains[Math.floor(i / (sg.seg || 1e9)) % mains.length];
+    const prevOdd = cells.length > 0 && cells[cells.length - 1].odd;
     let pad = main;
-    const odd = k === spot && i > 0;
-    if (odd) {
+    if (k === spot && i > 0 && hitIn !== g && !prevOdd) {
       if (typeof sg.hit === 'number') pad = sg.hit === main ? (main + 1) % 3 : sg.hit;
       else if (sg.hit === 'next') pad = (main + 1) % 3;
       else {
@@ -5162,10 +5192,13 @@ function padStageChart(level, n) {
         pad = two[other++ % 2];
       }
     }
+    // 멜로디가 멈추는 자리 앞에서 딱 끝나게 (넘어가면 눈 수를 줄임 → 1·2 주사위가 딱!)
+    pad = fitPad(pad, Math.min(untilGap(gaps, at), all.length - at));
+    const odd = pad !== main && !prevOdd;
+    if (odd) hitIn = g;
     const need = PADS[pad].shape;
-    const notes = [];
-    for (let j = 0; j < need; j++) notes.push(it.next().value);
-    if (!notes[0]) break;
+    const notes = all.slice(at, at + need);
+    at += need;
     cells.push({ i, pad, need, got: 0, notes, bar: notes[0].bar, odd, g });
   }
   return { cells, taps: cells.reduce((a, c) => a + c.need, 0), hint: true, diff: 'stage' };
@@ -6484,7 +6517,7 @@ class PadGame {
   }
 }
 
-return { PADS, PAD_SONGS, PAD_DIFFS, PAD_COLS, PAD_SEG_BARS, padChart, PAD_STAGES, padStageChart, padStars, padGrade, padBetter, PIPS, drawShape, PadGame };
+return { PADS, PAD_SONGS, PAD_DIFFS, PAD_COLS, PAD_SEG_BARS, melodyGaps, padChart, PAD_STAGES, padStageChart, padStars, padGrade, padBetter, PIPS, drawShape, PadGame };
 })();
 
 // ---- shop.js ----

@@ -1,7 +1,7 @@
 // 🥁 쿵짝 패드 미리보기: 주사위 만들기 · 눈 수만큼 눌러야 다음 주사위 (박자 판정 없음)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { padChart, padStageChart, padStars, padBetter, PAD_SONGS, PAD_DIFFS, PAD_STAGES, PADS, PadGame } from '../public/js/padgame.js';
+import { padChart, padStageChart, melodyGaps, padStars, padBetter, PAD_SONGS, PAD_DIFFS, PAD_STAGES, PADS, PadGame } from '../public/js/padgame.js';
 import { getLevel } from '../public/js/charts.js';
 
 test('주사위: 눈 수 = 누를 횟수 = 가져간 멜로디 음 수, 대부분 같은 주사위, 어려울수록 더 바뀜', () => {
@@ -86,16 +86,17 @@ test('🎯 딱! 스테이지: 같은 주사위가 쭉 → 묶음마다 하나만
       assert.equal(c.notes.length, c.need);
       assert.ok(c.notes.every((x) => Number.isFinite(x.midi)));
     }
-    // 묶음(every 개)마다 딱은 하나 (첫 묶음 첫 칸은 빼고), 딱 주사위는 주로 나오는 것과 다름
+    // 묶음(every 개)마다 딱은 하나 (멈춤에 맞춘 주사위가 그 묶음의 딱이 됨), 첫 묶음 첫 칸은 빼고
     for (let g = 0; g * sg.every < cells.length; g++) {
       const grp = cells.slice(g * sg.every, (g + 1) * sg.every);
       if (grp.length < sg.every) break;
-      assert.equal(grp.filter((c) => c.odd).length, 1, `${n + 1}단계 ${g + 1}묶음`);
+      assert.ok(grp.filter((c) => c.odd).length <= 2, `${n + 1}단계 ${g + 1}묶음`);
     }
+    const odds = cells.filter((c) => c.odd).length;
+    assert.ok(odds >= Math.floor(cells.length / sg.every) * 0.5 && odds <= cells.length * 0.5, `${n + 1}단계 딱 ${odds}개`);
     for (let i = 1; i < cells.length; i++) assert.ok(!(cells[i].odd && cells[i - 1].odd), '딱이 연달아 안 나옴');
     const oddPads = cells.filter((c) => c.odd);
     assert.ok(oddPads.every((c) => cells.some((d) => !d.odd && d.pad !== c.pad)));
-    if (sg.at === 'end') assert.ok(cells.filter((c) => c.odd).every((c) => c.i % sg.every === sg.every - 1), '줄 끝에 딱');
     // 음은 곡 순서대로 (되풀이하면 마디 번호가 이어짐)
     const ns = cells.flatMap((c) => c.notes);
     for (let i = 1; i < ns.length; i++) assert.ok(ns[i].bar * 16 + ns[i].step > ns[i - 1].bar * 16 + ns[i - 1].step);
@@ -114,4 +115,20 @@ test('🎬 자동 연주: 멜로디 박자대로 맞는 패드만 · 실수 0 ·
   assert.equal(g.res.complete, false);
   assert.ok(g.res.done > 0 && g.res.done < chart.cells.length);
   assert.ok(g.res.time <= 6, `${g.res.time}초`);
+});
+
+test('🎵 주사위가 멜로디 멈춤(긴 음·쉼)을 걸치지 않음 — 멈춤 앞에서 1·2 주사위로 딱 끝남', () => {
+  const pos = (x) => x.bar * 16 + x.step;
+  const check = (cells, name) => {
+    const ns = cells.flatMap((c) => c.notes);
+    const gaps = melodyGaps(ns);
+    let at = 0;
+    for (const c of cells) {
+      for (let k = 0; k < c.notes.length - 1; k++) assert.ok(!gaps[at + k], `${name}: ${c.i}번째 주사위가 멈춤을 걸침`);
+      at += c.notes.length;
+    }
+    for (let i = 1; i < ns.length; i++) assert.ok(pos(ns[i]) > pos(ns[i - 1]));
+  };
+  PAD_STAGES.forEach((sg, n) => check(padStageChart(getLevel(sg.song), n).cells, `스테이지 ${n + 1}`));
+  for (const id of PAD_SONGS) for (const d of PAD_DIFFS) check(padChart(getLevel(id), d.id).cells, `${id} ${d.id}`);
 });
