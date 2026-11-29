@@ -109,6 +109,34 @@ function rr(g, x, y, w, h, r) {
   else g.rect(x, y, w, h);
 }
 
+// ---------- 색 ----------
+function hexRgb(h) {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+/** a 와 b 를 t 만큼 섞은 색 (#rrggbb) */
+function mix(a, b, t) {
+  const x = hexRgb(a);
+  const y = hexRgb(b);
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+const rgba = (h, a) => `rgba(${hexRgb(h).join(',')},${a})`;
+const IVORY = { hi: '#ffffff', face: '#f7f2e8', edge: '#d8cdb8', side: '#c7b99f', sideDark: '#8b7f68' };
+const INK = '#2b3160';
+/** 진짜 주사위 색: 'ivory'(아직 안 채운 것, 상아색) · 'color'(채운 것·패드, 패드 색) */
+function diePal(p, kind) {
+  if (kind === 'ivory') return IVORY;
+  return { hi: mix(p.color, '#ffffff', 0.5), face: p.color, edge: p.deep, side: p.deep, sideDark: mix(p.deep, '#000000', 0.4) };
+}
+
+// 주사위 모양 (면 f, 옆 두께 d): 면 가운데가 (0, -d/2) 가 되게, 옆은 그 밑으로 d 만큼
+const DEPTH = 0.1;
+const PIP_R = 0.34; // 눈 자리 반지름 (면 크기 배)
+const FLY = 90; // 패드에서 눈이 날아가는 시간(ms)
+const FLIP = 210; // 다 채운 주사위가 굴러 뒤집히는 시간
+const LAND = 170; // 내려앉아 찌그러졌다 펴지는 시간
+const ease = (k) => 1 - Math.pow(1 - k, 3);
+
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export class PadGame {
@@ -136,6 +164,14 @@ export class PadGame {
     this.padPress = [0, 0, 0];
     this.padFx = [null, null, null]; // { at, ok }
     this.shakeAt = -1e9;
+    this.missAt = -1e9;
+    this.comboAt = -1e9;
+    this.burst = null; // 10콤보마다 { n, at }
+    this.rowFx = null; // 줄 하나 다 채움 { row, at }
+    this.orbs = []; // 패드 → 주사위 눈으로 날아가는 빛 { pad, cell, k, at }
+    this.parts = []; // 불꽃·먼지·글자 조각
+    this.sprites = new Map();
+    this.lastNow = 0;
     this.state = 'ready';
     this._onDown = (e) => this._down(e);
     this._onTouch = (e) => {
@@ -158,7 +194,7 @@ export class PadGame {
   _loop() {
     cancelAnimationFrame(this.raf);
     const step = () => {
-      if (this.state !== 'playing') return;
+      if (this.dead || (this.state !== 'playing' && this.state !== 'over')) return;
       this._draw(nowMs());
       this.raf = requestAnimationFrame(step);
     };
@@ -186,10 +222,12 @@ export class PadGame {
     if (this.state !== 'paused') return;
     if (this.wasRunning) this.t0 = nowMs();
     this.state = 'playing';
+    this.lastNow = 0;
     this._loop();
   }
 
   stop() {
+    this.dead = true;
     cancelAnimationFrame(this.raf);
     if (this.state !== 'over') this.state = 'stopped';
     const c = this.canvas;
@@ -201,12 +239,15 @@ export class PadGame {
   resize() {
     const c = this.canvas;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = dpr;
     this.W = c.clientWidth || window.innerWidth;
     this.H = c.clientHeight || window.innerHeight;
     c.width = Math.round(this.W * dpr);
     c.height = Math.round(this.H * dpr);
     this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
     this._layout();
+    this.sprites.clear();
+    this.bg = null;
     if (this.state === 'paused') this._draw(nowMs());
   }
 
@@ -215,19 +256,21 @@ export class PadGame {
     this.hudH = Math.max(54, H * 0.085);
     this.padTop = H * 0.7;
     const side = Math.max(12, W * 0.04);
-    const gridTop = this.hudH + H * 0.03;
-    const gridH = this.padTop - gridTop - H * 0.05;
-    this.gapPx = Math.max(6, W * 0.022);
-    this.cell = Math.min((W - side * 2 - this.gapPx * (PAD_COLS - 1)) / PAD_COLS, (gridH - this.gapPx * 3) / 4.4);
+    const gridTop = this.hudH + H * 0.035;
+    const gridH = this.padTop - gridTop - H * 0.055;
+    this.gapPx = Math.max(6, W * 0.024);
+    this.cell = Math.min((W - side * 2 - 20 - this.gapPx * (PAD_COLS - 1)) / PAD_COLS, (gridH - this.gapPx * 3) / 4.4);
     this.gridW = this.cell * PAD_COLS + this.gapPx * (PAD_COLS - 1);
     this.gridX = (W - this.gridW) / 2;
     this.gridTop = gridTop;
     this.gridH = gridH;
     this.rowH = this.cell + this.gapPx;
-    const pg = Math.max(10, W * 0.035);
+    const pg = Math.max(10, W * 0.04);
     const pw = (W - side * 2 - pg * 2) / 3;
-    const ph = Math.min(pw * 1.15, H - this.padTop - H * 0.05);
-    this.pads = PADS.map((p, i) => ({ ...p, x: side + i * (pw + pg), y: this.padTop + (H - this.padTop - ph) * 0.4, w: pw, h: ph }));
+    const ph = Math.min(pw * 1.12, H - this.padTop - H * 0.05);
+    const d = ph * 0.09;
+    const fh = ph - d;
+    this.pads = PADS.map((p, i) => ({ ...p, x: side + i * (pw + pg), y: this.padTop + (H - this.padTop - ph) * 0.42, w: pw, h: ph, fh, d }));
   }
 
   // ---------- 입력 ----------
@@ -251,25 +294,38 @@ export class PadGame {
       this.miss++;
       this.combo = 0;
       this.shakeAt = now;
+      this.missAt = now;
       this.padFx[pad] = { at: now, ok: false };
       this._sound(null, pad);
+      this._buzz(35);
       return 'miss';
     }
     // 맞는 패드: 눈 하나 채움 → 눈을 다 채우면 다음 주사위
     const n = c.notes[c.got];
+    this.orbs.push({ pad, cell: this.idx, k: c.got, at: now });
     c.got++;
     c.pipAt = now;
     this.taps++;
     this.combo++;
+    this.comboAt = now;
+    if (this.combo % 10 === 0) this.burst = { n: this.combo, at: now };
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.padFx[pad] = { at: now, ok: true };
+    this._padSparks(pad);
     this._sound(n, pad);
     if (c.got < c.need) return 'pip';
     c.done = true;
     c.at = now;
     this.idx++;
+    if (this.idx % PAD_COLS === 0 || this.idx >= this.cells.length) this.rowFx = { row: Math.floor((this.idx - 1) / PAD_COLS), at: now + FLY + FLIP };
     if (this.idx >= this.cells.length) this._finish(now);
     return 'ok';
+  }
+
+  _buzz(ms) {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
+    } catch {}
   }
 
   /** 맞으면 패드 드럼 + 멜로디 음(c = 음) + 화음 + 왼손, 틀리면 드럼만 */
@@ -309,184 +365,831 @@ export class PadGame {
     this.endAt = now;
     this.state = 'over';
     if (typeof requestAnimationFrame === 'undefined') return this.onEnd(this.result());
-    this._draw(now);
-    // 마지막 주사위가 채워지는 게 보이게 조금 뒤에
+    this.confettiAt = now + FLY + FLIP;
+    // 마지막 주사위가 굴러 내려앉고 주사위 꽃가루가 쏟아지는 게 보이게 조금 뒤에
     setTimeout(() => {
       this.stop();
       this.onEnd(this.result());
-    }, 450);
+    }, 1300);
+  }
+
+  // ---------- 조각 (불꽃·먼지·글자·작은 주사위) ----------
+  _part(o) {
+    if (this.parts.length < 260) this.parts.push({ born: this.lastNow || nowMs(), life: 500, vx: 0, vy: 0, g: 0, ...o });
+  }
+
+  _sparks(x, y, color, n, speed, opt = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = (opt.a0 ?? 0) + (opt.spread ?? Math.PI * 2) * (opt.spread ? Math.random() : i / n + Math.random() * 0.2);
+      const v = speed * (0.55 + Math.random() * 0.6);
+      this._part({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: opt.g ?? 600, color, size: (opt.size ?? 3) * (0.7 + Math.random() * 0.6), life: opt.life ?? 420 + Math.random() * 200 });
+    }
+  }
+
+  _padSparks(pad) {
+    const p = this.pads && this.pads[pad];
+    if (!p) return;
+    this._sparks(p.x + p.w / 2, p.y + p.fh * 0.12, mix(p.color, '#ffffff', 0.45), 7, 260, { a0: -Math.PI * 0.92, spread: Math.PI * 0.84, size: 3.2, g: 900 });
+  }
+
+  _updateParts(dt) {
+    const s = dt / 1000;
+    const t = this.lastNow;
+    this.parts = this.parts.filter((p) => {
+      if (t - p.born > p.life) return false;
+      p.vy += p.g * s;
+      p.x += p.vx * s;
+      p.y += p.vy * s;
+      if (p.spin) p.rot += p.spin * s;
+      return true;
+    });
+  }
+
+  _drawParts(now, front) {
+    const { g } = this;
+    for (const p of this.parts) {
+      if (!!p.front !== front) continue;
+      const k = clamp((now - p.born) / p.life, 0, 1);
+      if (p.kind === 'spark') {
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = 1 - k;
+        g.fillStyle = p.color;
+        g.beginPath();
+        g.arc(p.x, p.y, p.size * (1 - k * 0.6), 0, Math.PI * 2);
+        g.fill();
+        g.globalCompositeOperation = 'source-over';
+      } else if (p.kind === 'ring') {
+        g.globalAlpha = (1 - k) * (p.alpha ?? 0.9);
+        g.strokeStyle = p.color;
+        g.lineWidth = (p.width ?? 4) * (1 - k) + 0.5;
+        const w = p.w * (1 + ease(k) * (p.grow ?? 0.5));
+        const h = p.h * (1 + ease(k) * (p.grow ?? 0.5));
+        rr(g, p.x - w / 2, p.y - h / 2, w, h, Math.min(w, h) * (p.round ?? 0.22));
+        g.stroke();
+      } else if (p.kind === 'dust') {
+        g.globalAlpha = 0.3 * (1 - k);
+        g.fillStyle = '#e8ecff';
+        g.beginPath();
+        g.arc(p.x, p.y, p.w * (0.5 + ease(k) * 0.7), 0, Math.PI * 2);
+        g.fill();
+      } else if (p.kind === 'text') {
+        const pop = k < 0.18 ? 0.6 + (k / 0.18) * 0.55 : 1.15 - Math.min(0.15, (k - 0.18) * 0.6);
+        g.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        g.save();
+        g.translate(p.x, p.y - ease(k) * (p.rise ?? 24));
+        g.scale(pop, pop);
+        g.font = font(p.size);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = p.size * 0.16;
+        g.lineJoin = 'round';
+        g.strokeStyle = p.stroke || 'rgba(20,16,50,0.85)';
+        g.strokeText(p.text, 0, 0);
+        g.fillStyle = p.color;
+        g.fillText(p.text, 0, 0);
+        g.restore();
+      } else if (p.kind === 'cube') {
+        g.globalAlpha = k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2;
+        g.save();
+        g.translate(p.x, p.y);
+        g.rotate(p.rot);
+        g.scale(1, Math.abs(Math.cos(p.rot * 1.7)) * 0.7 + 0.3);
+        const s = p.size;
+        g.fillStyle = p.deep;
+        rr(g, -s / 2, -s / 2 + s * 0.12, s, s, s * 0.24);
+        g.fill();
+        g.fillStyle = p.color;
+        rr(g, -s / 2, -s / 2, s, s, s * 0.24);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.35)';
+        rr(g, -s / 2 + s * 0.12, -s / 2 + s * 0.08, s * 0.76, s * 0.3, s * 0.14);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        for (const [dx, dy] of PIPS[p.pips - 1]) {
+          g.beginPath();
+          g.arc(dx * s * 0.3, dy * s * 0.3, s * (p.pips === 1 ? 0.13 : 0.1), 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+      g.globalAlpha = 1;
+    }
+  }
+
+  // ---------- 그림 조각 (미리 그려 두고 붙임) ----------
+  _sprite(key, w, h, draw) {
+    let c = this.sprites.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    const dpr = this.dpr || 1;
+    c.width = Math.max(1, Math.ceil(w * dpr));
+    c.height = Math.max(1, Math.ceil(h * dpr));
+    const g = c.getContext('2d');
+    g.scale(dpr, dpr);
+    draw(g);
+    this.sprites.set(key, c);
+    return c;
+  }
+
+  /** 주사위 윗면 (w×h, 둥근 r). 가운데가 밝고 가장자리로 갈수록 어두운 둥근 모서리 + 위쪽 빛 */
+  _faceSprite(w, h, pal) {
+    const m = 2;
+    const r = Math.min(w, h) * 0.2;
+    return this._sprite(`f:${pal.face}:${w | 0}:${h | 0}`, w + m * 2, h + m * 2, (g) => {
+      g.translate(m, m);
+      const fg = g.createRadialGradient(w * 0.38, h * 0.3, 0, w * 0.5, h * 0.48, Math.max(w, h) * 0.78);
+      fg.addColorStop(0, pal.hi);
+      fg.addColorStop(0.55, pal.face);
+      fg.addColorStop(1, pal.edge);
+      g.fillStyle = fg;
+      rr(g, 0, 0, w, h, r);
+      g.fill();
+      // 평평한 가운데 판 (모서리는 둥글게 깎인 것처럼)
+      const ins = Math.min(w, h) * 0.075;
+      const pg = g.createLinearGradient(0, ins, 0, h - ins);
+      pg.addColorStop(0, 'rgba(255,255,255,0.16)');
+      pg.addColorStop(1, 'rgba(0,0,0,0.04)');
+      g.fillStyle = pg;
+      rr(g, ins, ins, w - ins * 2, h - ins * 2, r * 0.7);
+      g.fill();
+      // 테두리 빛
+      const hl = g.createLinearGradient(0, 0, 0, h);
+      hl.addColorStop(0, 'rgba(255,255,255,0.85)');
+      hl.addColorStop(0.35, 'rgba(255,255,255,0)');
+      hl.addColorStop(1, 'rgba(0,0,0,0.12)');
+      g.strokeStyle = hl;
+      g.lineWidth = 1.5;
+      rr(g, 0.75, 0.75, w - 1.5, h - 1.5, r);
+      g.stroke();
+      // 반짝 (왼쪽 위)
+      g.fillStyle = 'rgba(255,255,255,0.32)';
+      g.beginPath();
+      g.ellipse(w * 0.27, h * 0.17, w * 0.17, h * 0.06, -0.35, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
+
+  /** 주사위 옆면 (아래로 보이는 두께) */
+  _sideSprite(w, h, pal) {
+    const m = 2;
+    const r = Math.min(w, h) * 0.2;
+    return this._sprite(`s:${pal.side}:${w | 0}:${h | 0}`, w + m * 2, h + m * 2, (g) => {
+      g.translate(m, m);
+      const sg = g.createLinearGradient(0, h * 0.5, 0, h);
+      sg.addColorStop(0, pal.side);
+      sg.addColorStop(1, pal.sideDark);
+      g.fillStyle = sg;
+      rr(g, 0, 0, w, h, r);
+      g.fill();
+    });
+  }
+
+  /** 눈 하나: 'ink'(상아 주사위에 파인 색 눈) · 'paint'(색 주사위의 하얀 눈) · 'gold'(채운 눈, 빛남) */
+  _pipSprite(kind, color, r) {
+    const m = kind === 'gold' ? r * 1.6 : 2;
+    const S = (r + m) * 2;
+    return this._sprite(`p:${kind}:${color}:${r.toFixed(1)}`, S, S, (g) => {
+      g.translate(S / 2, S / 2);
+      if (kind === 'gold') {
+        const gl = g.createRadialGradient(0, 0, r * 0.5, 0, 0, r + m);
+        gl.addColorStop(0, 'rgba(255,214,80,0.75)');
+        gl.addColorStop(1, 'rgba(255,190,40,0)');
+        g.fillStyle = gl;
+        g.beginPath();
+        g.arc(0, 0, r + m, 0, Math.PI * 2);
+        g.fill();
+        const cg = g.createRadialGradient(-r * 0.3, -r * 0.35, 0, 0, 0, r);
+        cg.addColorStop(0, '#fffbe2');
+        cg.addColorStop(0.45, '#ffd84a');
+        cg.addColorStop(1, '#e89a0c');
+        g.fillStyle = cg;
+        g.beginPath();
+        g.arc(0, 0, r * 1.08, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.9)';
+        g.beginPath();
+        g.arc(-r * 0.32, -r * 0.36, r * 0.22, 0, Math.PI * 2);
+        g.fill();
+        return;
+      }
+      const base = kind === 'paint' ? '#ffffff' : color;
+      g.fillStyle = base;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fill();
+      // 파인 그림자 (위쪽이 어두움)
+      g.save();
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.clip();
+      const sh = g.createLinearGradient(0, -r, 0, r * 0.4);
+      sh.addColorStop(0, kind === 'paint' ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.5)');
+      sh.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sh;
+      g.fillRect(-r, -r, r * 2, r * 2);
+      g.restore();
+      // 아래 가장자리에 빛
+      g.strokeStyle = kind === 'paint' ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.75)';
+      g.lineWidth = Math.max(1, r * 0.16);
+      g.beginPath();
+      g.arc(0, 0, r * 1.02, Math.PI * 0.15, Math.PI * 0.85);
+      g.stroke();
+    });
+  }
+
+  _shadowSprite(w) {
+    const h = w * 0.5;
+    return this._sprite(`sh:${w | 0}`, w, h, (g) => {
+      const sg = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      sg.addColorStop(0, 'rgba(0,0,10,0.55)');
+      sg.addColorStop(0.6, 'rgba(0,0,10,0.25)');
+      sg.addColorStop(1, 'rgba(0,0,10,0)');
+      g.fillStyle = sg;
+      g.save();
+      g.scale(1, 0.5);
+      g.beginPath();
+      g.arc(w / 2, w / 2, w / 2, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    });
+  }
+
+  _img(c, x, y, w, h) {
+    this.g.drawImage(c, x, y, w, h);
+  }
+
+  /**
+   * 주사위 하나 그리기. (0,0) = 칸 가운데 (변환은 부르는 쪽에서), f = 면 크기
+   * o = { pal, pips, pipKind, pipColor, lit(빛나는 눈 수), sy(세로 눌림 0~1), red }
+   */
+  _die(f, o) {
+    const { g } = this;
+    const d = f * DEPTH;
+    const top = -(f + d) / 2;
+    const sy = o.sy ?? 1;
+    g.save();
+    g.scale(1, sy);
+    const side = this._sideSprite(f, f, o.pal);
+    this._img(side, -f / 2 - 2, top + d - 2, f + 4, f + 4);
+    const face = this._faceSprite(f, f, o.pal);
+    this._img(face, -f / 2 - 2, top - 2, f + 4, f + 4);
+    if (o.red) {
+      g.globalAlpha = o.red;
+      g.fillStyle = '#ff3b55';
+      rr(g, -f / 2, top, f, f, f * 0.2);
+      g.fill();
+      g.globalAlpha = 1;
+    }
+    // 눈
+    const R = f * PIP_R;
+    const pr = R * (o.pips === 1 ? 0.4 : 0.3);
+    const cy = top + f / 2;
+    (PIPS[o.pips - 1] || PIPS[0]).forEach(([dx, dy], k) => {
+      const lit = k < (o.lit || 0);
+      const kind = lit ? 'gold' : o.pipKind;
+      const r = lit ? pr * (1 + 0.25 * (o.litPop?.[k] || 0)) : pr;
+      const sp = this._pipSprite(kind, o.pipColor || INK, Math.round(pr * 2) / 2);
+      const m = (sp.width / (this.dpr || 1) - pr * 2) / 2;
+      const sc = r / pr;
+      const S = (pr + m) * 2 * sc;
+      this._img(sp, dx * R - S / 2, cy + dy * R - S / 2, S, S);
+    });
+    g.restore();
   }
 
   // ---------- 그리기 ----------
+  _bgSprite() {
+    if (this.bg) return this.bg;
+    const { W, H } = this;
+    this.bg = this._sprite('bg', W, H, (g) => {
+      const base = g.createRadialGradient(W / 2, H * 0.36, 0, W / 2, H * 0.45, H * 0.85);
+      base.addColorStop(0, '#2c3478');
+      base.addColorStop(0.5, '#1b2052');
+      base.addColorStop(1, '#0c0f2c');
+      g.fillStyle = base;
+      g.fillRect(0, 0, W, H);
+      // 펠트 결 (작은 점)
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < (W * H) / 260; i++) {
+        g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
+        g.fillRect(rnd() * W, rnd() * H, 1, 1);
+      }
+      // 위 정보 줄
+      const hud = g.createLinearGradient(0, 0, 0, this.hudH);
+      hud.addColorStop(0, 'rgba(0,0,0,0.35)');
+      hud.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = hud;
+      g.fillRect(0, 0, W, this.hudH);
+      // 주사위 판 (안쪽이 움푹)
+      const tx = this.gridX - 12;
+      const ty = this.gridTop - 12;
+      const tw = this.gridW + 24;
+      const th = this.gridH + 16;
+      g.fillStyle = 'rgba(255,255,255,0.07)';
+      rr(g, tx - 3, ty - 3, tw + 6, th + 7, 25);
+      g.fill();
+      const tg = g.createLinearGradient(0, ty, 0, ty + th);
+      tg.addColorStop(0, '#0d1131');
+      tg.addColorStop(1, '#161b45');
+      g.fillStyle = tg;
+      rr(g, tx, ty, tw, th, 22);
+      g.fill();
+      g.save();
+      rr(g, tx, ty, tw, th, 22);
+      g.clip();
+      const ish = g.createLinearGradient(0, ty, 0, ty + 26);
+      ish.addColorStop(0, 'rgba(0,0,0,0.55)');
+      ish.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = ish;
+      g.fillRect(tx, ty, tw, 26);
+      g.restore();
+      g.strokeStyle = 'rgba(255,255,255,0.1)';
+      g.lineWidth = 1;
+      rr(g, tx - 2.5, ty - 2.5, tw + 5, th + 6, 24);
+      g.stroke();
+      // 패드가 놓인 탁자
+      const py = this.padTop - this.H * 0.012;
+      const pt = g.createLinearGradient(0, py, 0, H);
+      pt.addColorStop(0, 'rgba(0,0,0,0.22)');
+      pt.addColorStop(1, 'rgba(0,0,0,0.45)');
+      g.fillStyle = pt;
+      g.fillRect(0, py, W, H - py);
+      g.fillStyle = 'rgba(255,255,255,0.08)';
+      g.fillRect(0, py, W, 1);
+      // 패드 그림자
+      for (const p of this.pads) {
+        const sh = g.createRadialGradient(p.x + p.w / 2, p.y + p.h, 0, p.x + p.w / 2, p.y + p.h, p.w * 0.62);
+        sh.addColorStop(0, 'rgba(0,0,0,0.5)');
+        sh.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = sh;
+        g.fillRect(p.x - p.w * 0.2, p.y + p.h * 0.6, p.w * 1.4, p.h * 0.6);
+      }
+    });
+    return this.bg;
+  }
+
   _draw(now) {
     const { g, W, H } = this;
-    const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#171b3a');
-    bg.addColorStop(0.6, '#1f2550');
-    bg.addColorStop(1, '#141832');
-    g.fillStyle = bg;
-    g.fillRect(0, 0, W, H);
+    const dt = this.lastNow ? clamp(now - this.lastNow, 0, 50) : 16;
+    this.lastNow = now;
+    this._img(this._bgSprite(), 0, 0, W, H);
     // 지금 줄이 위에서 두 번째에 오게 (처음 줄은 맨 위)
     const want = clamp(Math.floor(this.idx / PAD_COLS) - 1, 0, Math.max(0, this.rows - 3));
-    this.scroll += (want - this.scroll) * 0.25;
+    this.scroll += (want - this.scroll) * (1 - Math.pow(0.75, dt / 16.7));
     if (Math.abs(want - this.scroll) < 0.002) this.scroll = want;
+    this._updateParts(dt);
+    if (this.confettiAt && now >= this.confettiAt && !this.confettiDone) this._confetti();
     this._drawGrid(now);
+    this._drawParts(now, false);
+    this._drawOrbs(now);
     this._drawPads(now);
     this._drawHud(now);
+    this._drawParts(now, true);
+    // 틀리면 가장자리가 잠깐 빨갛게
+    const mk = (now - this.missAt) / 320;
+    if (mk < 1) {
+      const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+      vg.addColorStop(0, 'rgba(255,40,70,0)');
+      vg.addColorStop(1, `rgba(255,40,70,${0.35 * (1 - mk)})`);
+      g.fillStyle = vg;
+      g.fillRect(0, 0, W, H);
+    }
+  }
+
+  /** 칸 i 의 가운데 (화면 좌표, 지금 스크롤 기준) */
+  _cellXY(i) {
+    const r = Math.floor(i / PAD_COLS);
+    return {
+      x: this.gridX + (i % PAD_COLS) * (this.cell + this.gapPx) + this.cell / 2,
+      y: this.gridTop + (r - this.scroll) * this.rowH + this.cell / 2,
+    };
   }
 
   _drawGrid(now) {
     const { g, cell } = this;
+    const f = cell * 0.9;
+    const lifted = []; // 판 밖으로 튀어나와도 되는 것 (지금 주사위·굴러가는 주사위)
     g.save();
-    rr(g, this.gridX - 8, this.gridTop - 8, this.gridW + 16, this.gridH + 8, 16);
+    rr(g, this.gridX - 12, this.gridTop - 10, this.gridW + 24, this.gridH + 14, 22);
     g.clip();
     const r0 = Math.max(0, Math.floor(this.scroll) - 1);
     const r1 = Math.min(this.rows, Math.ceil(this.scroll + this.gridH / this.rowH) + 1);
+    const sock = this._sprite(`sock:${cell | 0}`, cell + 4, cell + 4, (s) => {
+      s.translate(2, 2);
+      s.fillStyle = 'rgba(0,0,0,0.3)';
+      rr(s, 0, 0, cell, cell, cell * 0.22);
+      s.fill();
+      s.save();
+      rr(s, 0, 0, cell, cell, cell * 0.22);
+      s.clip();
+      const ig = s.createLinearGradient(0, 0, 0, cell * 0.3);
+      ig.addColorStop(0, 'rgba(0,0,0,0.4)');
+      ig.addColorStop(1, 'rgba(0,0,0,0)');
+      s.fillStyle = ig;
+      s.fillRect(0, 0, cell, cell * 0.3);
+      s.restore();
+      s.strokeStyle = 'rgba(255,255,255,0.07)';
+      s.lineWidth = 1;
+      rr(s, 0.5, 1, cell - 1, cell - 0.5, cell * 0.22);
+      s.stroke();
+    });
     for (let i = r0 * PAD_COLS; i < Math.min(this.cells.length, r1 * PAD_COLS); i++) {
       const c = this.cells[i];
-      const p = PADS[c.pad];
-      const r = Math.floor(i / PAD_COLS);
-      let x = this.gridX + (i % PAD_COLS) * (cell + this.gapPx);
-      const y = this.gridTop + (r - this.scroll) * this.rowH;
-      if (y > this.gridTop + this.gridH + 4 || y + cell < this.gridTop - 10) continue;
-      const cur = i === this.idx;
-      const since = c.done ? now - c.at : 1e9;
-      const shake = cur ? now - this.shakeAt : 1e9;
-      const bad = shake < 260;
-      if (bad) x += Math.sin(shake / 22) * cell * 0.07 * (1 - shake / 260);
-      const pipSince = c.got && !c.done ? now - c.pipAt : 1e9;
-      const pop = c.done ? 1 + 0.14 * Math.max(0, 1 - since / 160) : 1 + 0.07 * Math.max(0, 1 - pipSince / 120);
-      const cx = x + cell / 2;
-      const cy = y + cell / 2;
-      const s = cell * pop;
-      g.save();
-      g.translate(cx, cy);
-      rr(g, -s / 2, -s / 2, s, s, s * 0.2);
-      if (c.done) {
-        g.fillStyle = p.color;
-        g.fill();
-        g.fillStyle = 'rgba(255,255,255,0.2)';
-        rr(g, -s / 2, -s / 2, s, s * 0.45, s * 0.2);
-        g.fill();
-      } else if (bad) {
-        g.fillStyle = '#8a2c40';
-        g.fill();
-      } else {
-        g.fillStyle = this.hint ? p.color : '#3a4170';
-        g.globalAlpha = this.hint ? 0.26 : 1;
-        g.fill();
-        g.globalAlpha = this.hint ? 0.55 : 1;
-        g.strokeStyle = this.hint ? p.color : 'rgba(255,255,255,0.14)';
-        g.lineWidth = 2;
-        g.stroke();
-        g.globalAlpha = 1;
+      const { x: cx, y: cy } = this._cellXY(i);
+      if (cy - cell / 2 > this.gridTop + this.gridH + 4 || cy + cell / 2 < this.gridTop - 10) continue;
+      this._img(sock, cx - cell / 2 - 2, cy - cell / 2 - 2, cell + 4, cell + 4);
+      const cur = i === this.idx && this.state !== 'over';
+      const rolling = c.done && now - c.at < FLY + FLIP + LAND;
+      // 판 위로 밀려 올라간 줄은 판 안에서만 (정보 줄을 가리지 않게)
+      if ((cur || rolling) && cy - cell / 2 > this.gridTop - 4) {
+        lifted.push(i);
+        continue;
       }
-      g.restore();
-      // 눈: 채운 건 노랗게 (한 번 누를 때마다 하나씩), 다 채우면 주사위 색 바탕에 진한 눈
-      drawShape(g, p.shape, cx, cy, s * 0.36, c.done ? 'rgba(20,20,40,0.75)' : '#ffffff', c.done ? 0 : c.got, '#ffd84a');
-      // 채운 순간 반짝 고리
-      if (since < 300) {
-        const k = since / 300;
-        g.strokeStyle = `rgba(255,255,255,${0.8 * (1 - k)})`;
-        g.lineWidth = 3;
-        rr(g, x - k * 10, y - k * 10, cell + k * 20, cell + k * 20, cell * 0.24);
-        g.stroke();
-      }
-      // 다음에 누를 주사위: 하얀 테두리가 숨쉬듯
-      if (cur && this.state !== 'over') {
-        const k = 0.5 + 0.5 * Math.sin(now / 160);
-        g.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * k})`;
-        g.lineWidth = 3 + k * 2;
-        rr(g, x - 4, y - 4, cell + 8, cell + 8, cell * 0.24);
-        g.stroke();
-      }
+      this._drawCell(i, cx, cy, f, now);
     }
     g.restore();
-    // 아래 끝 흐리게
-    const y0 = this.gridTop + this.gridH - this.rowH * 0.45;
-    const y1 = this.gridTop + this.gridH + 2;
+    // 아래 끝은 판 색으로 흐리게
+    const y0 = this.gridTop + this.gridH - this.rowH * 0.55;
+    const y1 = this.gridTop + this.gridH + 4;
     const lg = g.createLinearGradient(0, y0, 0, y1);
-    lg.addColorStop(0, 'rgba(31,37,80,0)');
-    lg.addColorStop(1, 'rgba(31,37,80,0.95)');
+    lg.addColorStop(0, 'rgba(22,27,69,0)');
+    lg.addColorStop(1, 'rgba(22,27,69,0.96)');
     g.fillStyle = lg;
-    g.fillRect(0, y0, this.W, y1 - y0);
-    // 시작 전 안내
-    if (this.idx === 0 && !this.miss) {
+    g.fillRect(this.gridX - 10, y0, this.gridW + 20, y1 - y0);
+    // 줄 하나 다 채우면 빛이 왼쪽→오른쪽으로 쓸고 지나감
+    const rf = this.rowFx;
+    if (rf && now >= rf.at && now - rf.at < 420) {
+      const k = (now - rf.at) / 420;
+      const ry = this.gridTop + (rf.row - this.scroll) * this.rowH;
+      const sx = this.gridX - cell + (this.gridW + cell * 2) * ease(k);
+      g.save();
+      rr(g, this.gridX - 4, ry - 4, this.gridW + 8, cell + 8, cell * 0.24);
+      g.clip();
+      g.globalCompositeOperation = 'lighter';
+      const sg = g.createLinearGradient(sx - cell, 0, sx + cell * 0.4, 0);
+      sg.addColorStop(0, 'rgba(255,255,255,0)');
+      sg.addColorStop(0.7, `rgba(255,255,255,${0.45 * (1 - k)})`);
+      sg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sg;
+      g.fillRect(sx - cell, ry - 4, cell * 1.4, cell + 8);
+      g.restore();
+    }
+    for (const i of lifted) {
+      const { x, y } = this._cellXY(i);
+      this._drawCell(i, x, y, f, now);
+    }
+    // 시작 전 안내 · 10콤보마다 크게
+    const ty = this.padTop - this.H * 0.04;
+    const b = this.burst;
+    if (b && now - b.at < 900) {
+      const k = (now - b.at) / 900;
+      const pop = k < 0.15 ? 0.5 + (k / 0.15) * 0.7 : 1.2 - Math.min(0.2, (k - 0.15) * 0.8);
+      g.save();
+      g.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      g.translate(this.W / 2, ty);
+      g.scale(pop, pop);
+      g.font = font(Math.min(30, this.W * 0.07));
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = 6;
+      g.strokeStyle = 'rgba(40,20,70,0.9)';
+      g.strokeText(`${b.n} COMBO!`, 0, 0);
+      const tg = g.createLinearGradient(0, -14, 0, 14);
+      tg.addColorStop(0, '#fff6c2');
+      tg.addColorStop(1, '#ffb52e');
+      g.fillStyle = tg;
+      g.fillText(`${b.n} COMBO!`, 0, 0);
+      g.restore();
+    } else if (this.idx === 0 && !this.miss) {
       g.fillStyle = 'rgba(255,255,255,0.85)';
       g.font = font(Math.min(20, this.W * 0.045));
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('같은 눈 패드를 눈 개수만큼 눌러요', this.W / 2, this.padTop - this.H * 0.035);
+      g.fillText('같은 눈 패드를 눈 개수만큼 눌러요', this.W / 2, ty);
+    }
+  }
+
+  /** 칸 하나: 아직 안 채운 상아 주사위 → (지금 것은 떠올라 숨쉼) → 눈 다 채우면 굴러 뒤집혀 색 주사위로 */
+  _drawCell(i, cx, cy, f, now) {
+    const { g, cell } = this;
+    const c = this.cells[i];
+    const p = PADS[c.pad];
+    const ivory = { pal: this.hint ? { ...IVORY, edge: mix(IVORY.edge, p.color, 0.28) } : IVORY, pips: p.shape, pipKind: 'ink', pipColor: this.hint ? mix(p.color, '#000000', 0.12) : INK };
+    const colored = { pal: diePal(p, 'color'), pips: p.shape, pipKind: 'paint' };
+    // 눈이 날아와 닿은 뒤에야 노랗게 (날아오는 중인 눈은 아직)
+    let lit = c.got;
+    if (c.got && now - c.pipAt < FLY) lit = c.got - 1;
+    const litPop = [];
+    for (let k = 0; k < lit; k++) litPop[k] = k === lit - 1 ? Math.max(0, 1 - (now - c.pipAt - FLY) / 160) : 0;
+    // 눈이 닿는 순간 반짝 불꽃
+    if ((c.sparked || 0) < lit) {
+      const R = f * PIP_R;
+      const d = f * DEPTH;
+      for (let k = c.sparked || 0; k < lit; k++) {
+        const [dx, dy] = PIPS[p.shape - 1][k];
+        this._sparks(cx + dx * R, cy - d / 2 + dy * R, '#ffd84a', 8, 170, { g: 250, size: 2.6, life: 380 });
+      }
+      c.sparked = lit;
+    }
+    const cur = i === this.idx && this.state !== 'over';
+    if (cur) {
+      // 지금 누를 주사위: 살짝 떠올라 숨쉼 + 밑에 빛
+      const k = 0.5 + 0.5 * Math.sin(now / 170);
+      const lift = cell * (0.06 + 0.025 * k);
+      const glow = this.hint ? p.color : '#ffffff';
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      for (let j = 0; j < 3; j++) {
+        g.strokeStyle = rgba(glow, (0.32 - j * 0.09) * (0.7 + 0.3 * k));
+        g.lineWidth = 3 + j * 4;
+        rr(g, cx - cell / 2 - 1, cy - cell / 2 - 1, cell + 2, cell + 2, cell * 0.24);
+        g.stroke();
+      }
+      g.restore();
+      const sh = this._shadowSprite(f * 1.1);
+      this._img(sh, cx - f * 0.55, cy + f * 0.42 - f * 0.25, f * 1.1, f * 0.55);
+      const shake = now - this.shakeAt;
+      const bad = shake < 280;
+      const sx = bad ? Math.sin(shake / 20) * cell * 0.08 * (1 - shake / 280) : 0;
+      const pipPop = c.got && now - c.pipAt >= FLY ? Math.max(0, 1 - (now - c.pipAt - FLY) / 140) : 0;
+      g.save();
+      g.translate(cx + sx, cy - lift);
+      g.rotate(bad ? Math.sin(shake / 26) * 0.08 * (1 - shake / 280) : Math.sin(now / 340) * 0.025);
+      g.scale(1 + pipPop * 0.08, 1 + pipPop * 0.08);
+      this._die(f, { ...ivory, lit, litPop, red: bad ? 0.45 * (1 - shake / 280) : 0 });
+      g.restore();
+      return;
+    }
+    if (c.done) {
+      const t = now - c.at - FLY;
+      if (t < 0) {
+        // 마지막 눈이 날아가는 중
+        g.save();
+        g.translate(cx, cy - cell * 0.07);
+        this._die(f, { ...ivory, lit, litPop });
+        g.restore();
+        return;
+      }
+      if (t < FLIP) {
+        // 굴러 뒤집힘: 상아 면이 눕고 → 색 면이 일어섬
+        const k = t / FLIP;
+        const lift = Math.sin(Math.PI * k) * cell * 0.32 + cell * 0.07 * (1 - k);
+        const sh = this._shadowSprite(f * 1.1);
+        const ss = 1 - Math.sin(Math.PI * k) * 0.3;
+        g.globalAlpha = 0.6 + 0.4 * (1 - Math.sin(Math.PI * k));
+        this._img(sh, cx - f * 0.55 * ss, cy + f * 0.42 - f * 0.25 * ss, f * 1.1 * ss, f * 0.55 * ss);
+        g.globalAlpha = 1;
+        g.save();
+        g.translate(cx, cy - lift);
+        g.rotate((k - 0.5) * 0.3);
+        const sy = Math.max(0.05, Math.abs(Math.cos(Math.PI * k)));
+        if (k < 0.5) this._die(f, { ...ivory, lit: c.need, sy });
+        else this._die(f, { ...colored, sy });
+        g.restore();
+        return;
+      }
+      // 내려앉음: 찌그러졌다 펴짐 + 먼지·불꽃 (한 번)
+      const j = Math.min(1, (t - FLIP) / LAND);
+      if (!c.landed) {
+        c.landed = true;
+        if (cy - cell / 2 < this.gridTop - 4) return this._drawCell(i, cx, cy, f, now); // 판 위로 밀려난 줄은 조용히
+        for (const sgn of [-1, 1]) for (let q = 0; q < 3; q++) this._part({ kind: 'dust', x: cx + sgn * f * (0.3 + q * 0.08), y: cy + f * 0.44, vx: sgn * (60 + q * 40), vy: -12 - q * 8, w: f * (0.16 - q * 0.03), life: 340 + q * 40 });
+        this._part({ kind: 'ring', x: cx, y: cy, w: cell, h: cell, color: mix(p.color, '#ffffff', 0.3), width: 5, grow: 0.45, life: 380 });
+        this._sparks(cx, cy, mix(p.color, '#ffffff', 0.35), 12, 240, { g: 500, size: 3.2 });
+      }
+      const e = Math.pow(1 - j, 2) * Math.cos(j * Math.PI * 1.5);
+      g.save();
+      g.translate(cx, cy + f * 0.5);
+      g.scale(1 + 0.12 * e, 1 - 0.12 * e);
+      g.translate(0, -f * 0.5);
+      this._die(f, colored);
+      g.restore();
+      return;
+    }
+    // 아직 안 온 주사위
+    g.save();
+    g.translate(cx, cy);
+    this._die(f, { ...ivory, lit });
+    g.restore();
+  }
+
+  /** 패드에서 주사위 눈으로 날아가는 빛 */
+  _drawOrbs(now) {
+    const { g } = this;
+    if (!this.pads) return;
+    this.orbs = this.orbs.filter((o) => now - o.at < FLY);
+    for (const o of this.orbs) {
+      const k = ease(clamp((now - o.at) / FLY, 0, 1));
+      const p = this.pads[o.pad];
+      const c = this.cells[o.cell];
+      const f = this.cell * 0.9;
+      const { x: cx, y: cy } = this._cellXY(o.cell);
+      const [dx, dy] = PIPS[PADS[c.pad].shape - 1][o.k];
+      const tx = cx + dx * f * PIP_R;
+      const ty = cy - this.cell * 0.08 + dy * f * PIP_R;
+      const sx = p.x + p.w / 2;
+      const sy = p.y + p.fh * 0.4;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      for (let j = 5; j >= 0; j--) {
+        const kk = Math.max(0, k - j * 0.07);
+        const x = sx + (tx - sx) * kk;
+        const y = sy + (ty - sy) * kk - Math.sin(Math.PI * kk) * this.cell * 0.4;
+        g.fillStyle = `rgba(255,220,110,${(1 - j / 6) * 0.7})`;
+        g.beginPath();
+        g.arc(x, y, (this.cell * 0.07) * (1 - j / 8), 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
     }
   }
 
   _drawPads(now) {
     const { g } = this;
+    const dt = this._padDt(now);
     for (const p of this.pads) {
-      this.padPress[p.id] *= 0.8;
+      this.padPress[p.id] *= Math.pow(0.78, dt / 16.7);
       const k = this.padPress[p.id];
       const fx = this.padFx[p.id];
       const since = fx ? now - fx.at : 1e9;
+      const bad = fx && !fx.ok && since < 320;
+      const pal = diePal(p, 'color');
+      const off = p.d * 0.8 * k;
+      const r = p.w * 0.17;
+      const side = this._sideSprite(p.w, p.fh, pal);
+      this._img(side, p.x - 2, p.y + p.d - 2, p.w + 4, p.fh + 4);
+      const face = this._faceSprite(p.w, p.fh, pal);
+      this._img(face, p.x - 2, p.y + off - 2, p.w + 4, p.fh + 4);
+      const fy = p.y + off;
+      // 눌리면 면이 밝게
+      if (k > 0.05) {
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = k * (bad ? 0 : 0.35);
+        g.fillStyle = '#ffffff';
+        rr(g, p.x, fy, p.w, p.fh, r);
+        g.fill();
+        g.restore();
+      }
+      if (bad) {
+        const a = 1 - since / 320;
+        g.globalAlpha = 0.55 * a;
+        g.fillStyle = '#ff2448';
+        rr(g, p.x, fy, p.w, p.fh, r);
+        g.fill();
+        g.globalAlpha = 1;
+      }
+      // 하얀 눈 (파인 모양) — 맞게 누르면 금빛으로 잠깐
       const cx = p.x + p.w / 2;
-      const cy = p.y + p.h / 2;
-      g.save();
-      g.translate(cx, cy);
-      g.scale(1 - k * 0.06, 1 - k * 0.06);
-      g.fillStyle = p.deep;
-      rr(g, -p.w / 2, -p.h / 2 + p.h * 0.05, p.w, p.h, p.w * 0.16);
-      g.fill();
-      const body = g.createLinearGradient(0, -p.h / 2, 0, p.h / 2);
-      body.addColorStop(0, p.color);
-      body.addColorStop(1, p.deep);
-      g.fillStyle = body;
-      rr(g, -p.w / 2, -p.h / 2 + k * p.h * 0.04, p.w, p.h * 0.95, p.w * 0.16);
-      g.fill();
-      g.fillStyle = `rgba(255,255,255,${0.18 + k * 0.35})`;
-      rr(g, -p.w / 2 + 6, -p.h / 2 + 6 + k * p.h * 0.04, p.w - 12, p.h * 0.32, p.w * 0.12);
-      g.fill();
-      g.restore();
-      drawShape(g, p.shape, cx, cy - p.h * 0.07, Math.min(p.w, p.h) * 0.3, '#ffffff');
-      g.fillStyle = 'rgba(255,255,255,0.92)';
-      g.font = font(Math.min(p.w, p.h) * 0.17);
+      const cy = fy + p.fh * 0.42;
+      const R = Math.min(p.w, p.fh) * 0.27;
+      const pr = R * (p.shape === 1 ? 0.4 : 0.3);
+      const okLit = fx && fx.ok && since < 140;
+      for (const [dx, dy] of PIPS[p.shape - 1]) {
+        const sp = this._pipSprite(okLit ? 'gold' : 'paint', '#ffffff', Math.round(pr * 2) / 2);
+        const m = (sp.width / (this.dpr || 1) - pr * 2) / 2;
+        const S = (pr + m) * 2;
+        this._img(sp, cx + dx * R - S / 2, cy + dy * R - S / 2, S, S);
+      }
+      g.font = font(Math.min(p.w, p.fh) * 0.16);
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(p.name, cx, p.y + p.h * 0.83);
-      if (since < 320) {
+      g.fillStyle = 'rgba(0,0,0,0.22)';
+      g.fillText(p.name, cx, fy + p.fh * 0.85 + 1.5);
+      g.fillStyle = 'rgba(255,255,255,0.95)';
+      g.fillText(p.name, cx, fy + p.fh * 0.85);
+      if (bad) {
+        // 빨간 ✕
         const a = 1 - since / 320;
-        const sp = since / 1000;
-        g.strokeStyle = fx.ok ? `rgba(255,255,255,${a})` : `rgba(255,90,90,${a})`;
-        g.lineWidth = 4 * a + 1;
-        rr(g, p.x - sp * 60, p.y - sp * 60, p.w + sp * 120, p.h + sp * 120, p.w * 0.2);
+        const s = R * 0.9 * (1 + 0.3 * a);
+        g.strokeStyle = `rgba(255,255,255,${a})`;
+        g.lineWidth = 7 * a + 2;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(cx - s, cy - s);
+        g.lineTo(cx + s, cy + s);
+        g.moveTo(cx + s, cy - s);
+        g.lineTo(cx - s, cy + s);
         g.stroke();
+        g.lineCap = 'butt';
+      }
+      // 퍼지는 고리 두 겹
+      if (since < 360) {
+        for (const lag of [0, 70]) {
+          const t = since - lag;
+          if (t < 0) continue;
+          const a = 1 - t / (360 - lag);
+          if (a <= 0) continue;
+          const sp = ease(t / 360) * p.w * 0.22;
+          g.strokeStyle = fx.ok ? rgba(mix(p.color, '#ffffff', 0.6), a) : `rgba(255,80,100,${a})`;
+          g.lineWidth = 4 * a + 1;
+          rr(g, p.x - sp, fy - sp, p.w + sp * 2, p.fh + sp * 2, r + sp);
+          g.stroke();
+        }
       }
     }
+  }
+
+  _padDt(now) {
+    const dt = this._padLast ? clamp(now - this._padLast, 0, 50) : 16.7;
+    this._padLast = now;
+    return dt;
+  }
+
+  /** 다 끝나면 위에서 작은 주사위가 쏟아짐 */
+  _confetti() {
+    this.confettiDone = true;
+    const { W, H } = this;
+    for (let i = 0; i < 34; i++) {
+      const p = PADS[i % 3];
+      this._part({
+        kind: 'cube',
+        front: true,
+        x: W * (0.1 + Math.random() * 0.8),
+        y: -10 - Math.random() * H * 0.12,
+        vx: (Math.random() - 0.5) * 160,
+        vy: 260 + Math.random() * 260,
+        g: 900,
+        rot: Math.random() * 6,
+        spin: (Math.random() - 0.5) * 12,
+        size: 14 + Math.random() * 12,
+        color: p.color,
+        deep: p.deep,
+        pips: p.shape,
+        life: 1300,
+      });
+    }
+    if (!this.miss) this._part({ kind: 'text', front: true, x: W / 2, y: this.gridTop + this.gridH * 0.45, text: 'PERFECT!', size: Math.min(46, W * 0.11), color: '#ffe27a', life: 1100, rise: 10 });
+    else this._part({ kind: 'text', front: true, x: W / 2, y: this.gridTop + this.gridH * 0.45, text: 'CLEAR!', size: Math.min(46, W * 0.11), color: '#ffffff', life: 1100, rise: 10 });
   }
 
   _drawHud(now) {
     const { g, W } = this;
     const y = this.hudH * 0.52;
     g.textBaseline = 'middle';
+    // 걸린 시간 (오른쪽, 작은 상자)
+    const tt = `${this.elapsed(this.state === 'over' ? this.endAt : now).toFixed(1)}초`;
+    g.font = font(this.hudH * 0.38);
+    const tw = g.measureText(tt).width;
+    g.fillStyle = 'rgba(255,255,255,0.1)';
+    rr(g, W - 16 - tw - 22, y - this.hudH * 0.3, tw + 30, this.hudH * 0.6, this.hudH * 0.3);
+    g.fill();
     g.fillStyle = '#ffffff';
     g.textAlign = 'right';
-    g.font = font(this.hudH * 0.4);
-    g.fillText(`${this.elapsed(this.state === 'over' ? this.endAt : now).toFixed(1)}초`, W - 16, y);
+    g.fillText(tt, W - 20, y + 1);
+    // 곡 이름 · 몇 개째 · 실수
     g.textAlign = 'left';
     g.font = font(this.hudH * 0.26);
-    g.fillStyle = 'rgba(255,255,255,0.75)';
+    g.fillStyle = 'rgba(255,255,255,0.82)';
     g.fillText(this.level.name, 58, y - this.hudH * 0.13);
-    g.fillStyle = this.miss ? '#ff9a9a' : 'rgba(255,255,255,0.55)';
     g.font = font(this.hudH * 0.22);
-    g.fillText(`${this.idx} / ${this.cells.length} · 실수 ${this.miss}`, 58, y + this.hudH * 0.17);
-    if (this.combo >= 5) {
+    const a = `🎲 ${this.idx} / ${this.cells.length}`;
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillText(a, 58, y + this.hudH * 0.17);
+    const aw = g.measureText(a + '  ').width;
+    const mk = (now - this.missAt) / 300;
+    g.fillStyle = this.miss ? (mk < 1 ? '#ffffff' : '#ff9a9a') : 'rgba(255,255,255,0.45)';
+    g.fillText(`✕ ${this.miss}`, 58 + aw, y + this.hudH * 0.17);
+    // 콤보 (늘 때마다 톡)
+    if (this.combo >= 3) {
+      const k = clamp((now - this.comboAt) / 160, 0, 1);
+      const pop = 1 + 0.28 * (1 - ease(k));
+      const hot = this.combo >= 30 ? '#ff9de2' : this.combo >= 20 ? '#ffb347' : this.combo >= 10 ? '#ffe27a' : '#ffffff';
+      g.save();
+      g.translate(W / 2, this.hudH + this.H * 0.008);
+      g.scale(pop, pop);
       g.textAlign = 'center';
-      g.fillStyle = '#ffe27a';
-      g.font = font(this.hudH * 0.3);
-      g.fillText(`${this.combo} COMBO`, W / 2, this.hudH + this.H * 0.012);
+      g.font = font(this.hudH * 0.34);
+      g.lineJoin = 'round';
+      g.lineWidth = 5;
+      g.strokeStyle = 'rgba(12,14,40,0.85)';
+      g.strokeText(`${this.combo} COMBO`, 0, 0);
+      g.fillStyle = hot;
+      g.fillText(`${this.combo} COMBO`, 0, 0);
+      g.restore();
     }
+    // 진행 막대 (빛나는 끝)
     const k = this.taps / this.totalTaps;
-    g.fillStyle = 'rgba(255,255,255,0.12)';
-    g.fillRect(0, this.hudH * 0.92, W, 3);
-    g.fillStyle = '#ffb347';
-    g.fillRect(0, this.hudH * 0.92, W * k, 3);
+    const by = this.hudH * 0.92;
+    g.fillStyle = 'rgba(255,255,255,0.1)';
+    g.fillRect(0, by, W, 4);
+    const pg = g.createLinearGradient(0, 0, W, 0);
+    pg.addColorStop(0, '#ff8a3d');
+    pg.addColorStop(0.5, '#38c96b');
+    pg.addColorStop(1, '#4aa3ff');
+    g.fillStyle = pg;
+    g.fillRect(0, by, W * k, 4);
+    if (k > 0 && k < 1) {
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      const gl = g.createRadialGradient(W * k, by + 2, 0, W * k, by + 2, 12);
+      gl.addColorStop(0, 'rgba(255,255,255,0.9)');
+      gl.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gl;
+      g.fillRect(W * k - 12, by - 10, 24, 24);
+      g.restore();
+    }
   }
 }
