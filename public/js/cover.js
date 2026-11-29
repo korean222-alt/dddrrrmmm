@@ -4,6 +4,7 @@
 import { Renderer, preloadShopBg } from './render.js';
 import { levelLanes, buildNotes, tempoOf, COUNT_IN_BARS } from './charts.js';
 import { TileGame } from './tilegame.js';
+import { PadGame } from './padgame.js';
 
 const FONT = '"Jua", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
 const INK = '#2B1D3A';
@@ -186,6 +187,43 @@ export async function makeTileCover({ audio, songId, skin, hue, title, sub, bott
     return out;
   } finally {
     performance.now = realNow;
+    cv.remove();
+  }
+}
+
+/**
+ * 🎲 쿵짝 패드 썸네일 (2026-11-29 사용자): 진짜 패드 판을 자동으로 쳐서 「딱!」 주사위가 막 내려앉은 순간
+ *   (불꽃·딱! 글자) 을 1080×1920 으로 찍고 같은 글씨를 얹음. 소리 없음, 시계는 직접 넘김
+ * @param {{ level, chart, title, sub, bottom }} o
+ */
+export async function makePadCover({ level, chart, title, sub, bottom }) {
+  try {
+    await Promise.race([document.fonts.load(`40px ${FONT.split(',')[0]}`, `${title}${sub || ''}${bottom || ''}0123456789쿵짝챙딱!COMBO`), new Promise((r) => setTimeout(r, 3000))]);
+  } catch {}
+  const cv = document.createElement('canvas');
+  cv.style.cssText = `position:fixed;left:-20000px;top:0;width:${W}px;height:${H}px;pointer-events:none`;
+  document.body.appendChild(cv);
+  try {
+    // 판 가운데쯤(위 글씨에 안 가리게 지금 줄을 아래로)
+    const g = new PadGame({ audio: null, canvas: cv, level, chart, auto: true, mute: true, dpr: 3, focusRow: 3, onEnd: () => {} });
+    g.resize();
+    g.state = 'playing';
+    g.autoAt = 0;
+    const odd = chart.cells.filter((c) => c.odd && c.i >= 13).map((c) => c.i);
+    const target = odd[1] ?? odd[0] ?? Math.min(chart.cells.length - 1, 17);
+    for (let t = 0, k = 0; k < 6000; k++, t += 1000 / 30) {
+      g._draw(t);
+      const c = g.cells[target];
+      if (c && c.done && t - c.at >= 90 + 210 + 110) break;
+      if (g.state !== 'playing') break;
+    }
+    const out = document.createElement('canvas');
+    out.width = cv.width;
+    out.height = cv.height;
+    out.getContext('2d').drawImage(cv, 0, 0);
+    drawCoverText(out, { title, sub, bottom });
+    return out;
+  } finally {
     cv.remove();
   }
 }

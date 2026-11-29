@@ -1,7 +1,7 @@
 // 🥁 쿵짝 패드 미리보기: 주사위 만들기 · 눈 수만큼 눌러야 다음 주사위 (박자 판정 없음)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { padChart, padStars, padBetter, PAD_SONGS, PAD_DIFFS, PADS, PadGame } from '../public/js/padgame.js';
+import { padChart, padStageChart, padStars, padBetter, PAD_SONGS, PAD_DIFFS, PAD_STAGES, PADS, PadGame } from '../public/js/padgame.js';
 import { getLevel } from '../public/js/charts.js';
 
 test('주사위: 눈 수 = 누를 횟수 = 가져간 멜로디 음 수, 대부분 같은 주사위, 어려울수록 더 바뀜', () => {
@@ -72,4 +72,46 @@ test('별·기록 비교', () => {
   assert.ok(padBetter({ stars: 2, time: 10 }, { stars: 2, time: 12 }));
   assert.ok(!padBetter({ stars: 2, time: 13 }, { stars: 2, time: 12 }));
   assert.ok(padBetter({ stars: 0, time: 99 }, { score: 5000, stars: 3 }));
+});
+
+test('🎯 딱! 스테이지: 같은 주사위가 쭉 → 묶음마다 하나만 딱, 연달아 안 나옴 · 눈 수 = 멜로디 음 수', () => {
+  assert.equal(PAD_STAGES.length, 12);
+  PAD_STAGES.forEach((sg, n) => {
+    const lv = getLevel(sg.song);
+    const { cells, taps } = padStageChart(lv, n);
+    assert.equal(cells.length, sg.cells, `${n + 1}단계 주사위 수`);
+    assert.equal(taps, cells.reduce((a, c) => a + c.need, 0));
+    for (const c of cells) {
+      assert.equal(c.need, PADS[c.pad].shape);
+      assert.equal(c.notes.length, c.need);
+      assert.ok(c.notes.every((x) => Number.isFinite(x.midi)));
+    }
+    // 묶음(every 개)마다 딱은 하나 (첫 묶음 첫 칸은 빼고), 딱 주사위는 주로 나오는 것과 다름
+    for (let g = 0; g * sg.every < cells.length; g++) {
+      const grp = cells.slice(g * sg.every, (g + 1) * sg.every);
+      if (grp.length < sg.every) break;
+      assert.equal(grp.filter((c) => c.odd).length, 1, `${n + 1}단계 ${g + 1}묶음`);
+    }
+    for (let i = 1; i < cells.length; i++) assert.ok(!(cells[i].odd && cells[i - 1].odd), '딱이 연달아 안 나옴');
+    const oddPads = cells.filter((c) => c.odd);
+    assert.ok(oddPads.every((c) => cells.some((d) => !d.odd && d.pad !== c.pad)));
+    if (sg.at === 'end') assert.ok(cells.filter((c) => c.odd).every((c) => c.i % sg.every === sg.every - 1), '줄 끝에 딱');
+    // 음은 곡 순서대로 (되풀이하면 마디 번호가 이어짐)
+    const ns = cells.flatMap((c) => c.notes);
+    for (let i = 1; i < ns.length; i++) assert.ok(ns[i].bar * 16 + ns[i].step > ns[i - 1].bar * 16 + ns[i - 1].step);
+  });
+});
+
+test('🎬 자동 연주: 멜로디 박자대로 맞는 패드만 · 실수 0 · 시간 다 되면 끝(완주 아님)', () => {
+  const lv = getLevel(PAD_STAGES[1].song);
+  const chart = padStageChart(lv, 1);
+  const g = new PadGame({ audio: {}, canvas: { getContext: () => ({}) }, level: lv, chart, auto: true, mute: true, maxSec: 5, onEnd: (r) => (g.res = r) });
+  g.state = 'playing';
+  g.autoAt = 0;
+  for (let t = 0; t < 60000 && !g.res; t += 33) g._autoStep(t);
+  assert.ok(g.res);
+  assert.equal(g.res.miss, 0);
+  assert.equal(g.res.complete, false);
+  assert.ok(g.res.done > 0 && g.res.done < chart.cells.length);
+  assert.ok(g.res.time <= 6, `${g.res.time}초`);
 });

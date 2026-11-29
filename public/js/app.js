@@ -5056,7 +5056,7 @@ const PAD_SONGS = [1, 3, 5, 7, 12, 15];
 const PAD_DIFFS = [
   { id: 'easy', name: '쉬움', hint: true },
   { id: 'normal', name: '보통', hint: true },
-  { id: 'hard', name: '어려움', hint: false },
+  { id: 'hard', name: '어려움', hint: true }, // 11-29 사용자 '어려움은 왜 색깔이 없어' → 색 있음, 다른 주사위가 더 자주
 ];
 const PAD_COLS = 4;
 /** 주로 나오는 주사위가 바뀌는 마디 수 */
@@ -5105,6 +5105,70 @@ function padChart(level, diffId = 'normal') {
     j += need;
   }
   return { cells, taps: notes.length, hint: diff.hint, diff: diff.id };
+}
+
+/**
+ * 🎯 딱! 스테이지 (2026-11-29 사용자 릴스 영상 '같은 주사위가 쭉 이어지다 중간에 하나 딱!')
+ *   main = 주로 나오는 주사위(배열이면 seg 개마다 다음 것) · hit = 딱 하고 끼어드는 주사위
+ *   (숫자 / 'next' = main 다음 것 / 'other' = main 아닌 둘을 번갈아) · every = 몇 개마다 딱 하나
+ *   at 'end' = 묶음 끝(줄 끝에 딱) · 'mix' = 묶음 안 아무 데나(첫 칸 빼고) · cells = 주사위 수
+ *   한 번 = 멜로디 음 하나 (멜로디는 모자라면 되풀이)
+ */
+const PAD_STAGES = [
+  { song: 1, main: 1, hit: 0, every: 8, at: 'end', cells: 32 },
+  { song: 3, main: 1, hit: 0, every: 4, at: 'end', cells: 32 },
+  { song: 5, main: 2, hit: 0, every: 8, at: 'end', cells: 32 },
+  { song: 2, main: 2, hit: 1, every: 4, at: 'end', cells: 36 },
+  { song: 7, main: 1, hit: 2, every: 8, at: 'mix', cells: 36 },
+  { song: 4, main: 0, hit: 2, every: 6, at: 'mix', cells: 40 },
+  { song: 12, main: 2, hit: 0, every: 5, at: 'mix', cells: 40 },
+  { song: 8, main: [1, 2], seg: 16, hit: 0, every: 6, at: 'mix', cells: 44 },
+  { song: 15, main: 1, hit: 'other', every: 4, at: 'mix', cells: 44 },
+  { song: 10, main: [1, 0, 2], seg: 12, hit: 'next', every: 4, at: 'mix', cells: 48 },
+  { song: 16, main: [2, 1], seg: 8, hit: 'other', every: 3, at: 'mix', cells: 48 },
+  { song: 18, main: [1, 2, 0], seg: 8, hit: 'other', every: 3, at: 'mix', cells: 56 },
+];
+
+/** 곡 멜로디 음을 끝없이 (모자라면 처음부터 되풀이, 마디 번호는 이어서) */
+function* melodyLoop(level) {
+  const mel = level.song.melody || [];
+  const one = parseMelody(mel);
+  if (!one.length) return;
+  for (let r = 0; ; r++) for (const n of one) yield { ...n, bar: n.bar + r * mel.length };
+}
+
+/** 딱! 스테이지 n(0부터) → 주사위 목록 (padChart 와 같은 모양) */
+function padStageChart(level, n) {
+  const sg = PAD_STAGES[n] || PAD_STAGES[0];
+  let seed = 1234 + n * 977;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const mains = Array.isArray(sg.main) ? sg.main : [sg.main];
+  const it = melodyLoop(level);
+  const cells = [];
+  let other = 0;
+  let spot = -1;
+  for (let i = 0; i < sg.cells; i++) {
+    const g = Math.floor(i / sg.every);
+    const k = i % sg.every;
+    if (k === 0) spot = sg.at === 'end' ? sg.every - 1 : 1 + Math.floor(rnd() * (sg.every - 1));
+    const main = mains[Math.floor(i / (sg.seg || 1e9)) % mains.length];
+    let pad = main;
+    const odd = k === spot && i > 0;
+    if (odd) {
+      if (typeof sg.hit === 'number') pad = sg.hit === main ? (main + 1) % 3 : sg.hit;
+      else if (sg.hit === 'next') pad = (main + 1) % 3;
+      else {
+        const two = [0, 1, 2].filter((x) => x !== main);
+        pad = two[other++ % 2];
+      }
+    }
+    const need = PADS[pad].shape;
+    const notes = [];
+    for (let j = 0; j < need; j++) notes.push(it.next().value);
+    if (!notes[0]) break;
+    cells.push({ i, pad, need, got: 0, notes, bar: notes[0].bar, odd, g });
+  }
+  return { cells, taps: cells.reduce((a, c) => a + c.need, 0), hint: true, diff: 'stage' };
 }
 
 /** 실수 수 → 별 0~3 */
@@ -5177,14 +5241,25 @@ const ease = (k) => 1 - Math.pow(1 - k, 3);
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 class PadGame {
-  /** @param {{ audio, canvas, level, diff, onEnd }} o */
-  constructor({ audio, canvas, level, diff, onEnd }) {
+  /**
+   * @param {{ audio, canvas, level, diff, chart?, onEnd, auto?, reel?, maxSec?, mute?, dpr? }} o
+   *   auto = 저절로 침(멜로디 박자대로) · reel = 🎬 영상 찍기 {top, bottom, label, end:{big, sub}} · maxSec = 이만큼 치면 끝
+   */
+  constructor({ audio, canvas, level, diff, chart, onEnd, auto = false, reel = null, maxSec = 0, mute = false, dpr = 0, focusRow = 1, speed = 1 }) {
     this.audio = audio;
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
     this.level = level;
     this.onEnd = onEnd;
-    const ch = padChart(level, diff);
+    this.auto = auto;
+    this.reel = reel;
+    this.maxSec = maxSec;
+    this.mute = mute;
+    this.optDpr = dpr;
+    this.speed = speed || 1; // 🎬 자동 연주 빠르기 (곡 빠르기 × speed)
+    this.focusRow = focusRow; // 지금 줄이 위에서 몇 번째 칸에 오게 (썸네일은 더 아래로)
+    this.fingerAt = [-1e9, -1e9, -1e9];
+    const ch = chart || padChart(level, diff);
     this.cells = ch.cells;
     this.hint = ch.hint;
     this.diff = ch.diff;
@@ -5225,7 +5300,32 @@ class PadGame {
     c.addEventListener('pointerdown', this._onDown);
     for (const ev of ['touchstart', 'touchmove', 'touchend']) c.addEventListener(ev, this._onTouch, { passive: false });
     this.state = 'playing';
+    if (this.auto) this.autoAt = nowMs() + 700;
     this._loop();
+  }
+
+  /** 음 n 이 곡에서 몇 초인지 */
+  _noteT(n) {
+    return ((n.bar * 16 + n.step) * 60) / (this.level.bpm * this.speed) / 4;
+  }
+
+  /** 🎬 자동 연주: 멜로디 박자대로 맞는 패드를 누름 (소리가 곧 노래) */
+  _autoStep(now) {
+    const first = this.cells[0] && this.cells[0].notes[0];
+    if (!first || this.state !== 'playing') return;
+    const t0 = this._noteT(first);
+    for (let guard = 0; guard < 64 && this.state === 'playing'; guard++) {
+      const c = this.cells[this.idx];
+      if (!c) break;
+      const at = this.autoAt + (this._noteT(c.notes[c.got]) - t0) * 1000;
+      if (at > now) break;
+      if (this.maxSec && c.got === 0 && at - this.autoAt > this.maxSec * 1000) {
+        this._finish(now, false);
+        break;
+      }
+      this.fingerAt[c.pad] = at;
+      this.tap(c.pad, at);
+    }
   }
 
   _loop() {
@@ -5275,10 +5375,11 @@ class PadGame {
 
   resize() {
     const c = this.canvas;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.dpr = dpr;
     this.W = c.clientWidth || window.innerWidth;
     this.H = c.clientHeight || window.innerHeight;
+    // 🎬 영상은 1080 너비로 선명하게
+    const dpr = this.optDpr || (this.reel ? clamp(1080 / this.W, 1, 3) : Math.min(2, window.devicePixelRatio || 1));
+    this.dpr = dpr;
     c.width = Math.round(this.W * dpr);
     c.height = Math.round(this.H * dpr);
     this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -5290,10 +5391,11 @@ class PadGame {
 
   _layout() {
     const { W, H } = this;
+    this.topPad = this.reel ? H * 0.075 : 0; // 🎬 위 문구 자리
     this.hudH = Math.max(54, H * 0.085);
-    this.padTop = H * 0.7;
+    this.padTop = H * (this.reel ? 0.69 : 0.7);
     const side = Math.max(12, W * 0.04);
-    const gridTop = this.hudH + H * 0.035;
+    const gridTop = this.topPad + this.hudH + H * 0.035;
     const gridH = this.padTop - gridTop - H * 0.055;
     this.gapPx = Math.max(6, W * 0.024);
     this.cell = Math.min((W - side * 2 - 20 - this.gapPx * (PAD_COLS - 1)) / PAD_COLS, (gridH - this.gapPx * 3) / 4.4);
@@ -5304,16 +5406,17 @@ class PadGame {
     this.rowH = this.cell + this.gapPx;
     const pg = Math.max(10, W * 0.04);
     const pw = (W - side * 2 - pg * 2) / 3;
-    const ph = Math.min(pw * 1.12, H - this.padTop - H * 0.05);
+    const bottom = H * (this.reel ? 0.935 : 0.97);
+    const ph = Math.min(pw * 1.12, bottom - this.padTop - H * 0.02);
     const d = ph * 0.09;
     const fh = ph - d;
-    this.pads = PADS.map((p, i) => ({ ...p, x: side + i * (pw + pg), y: this.padTop + (H - this.padTop - ph) * 0.42, w: pw, h: ph, fh, d }));
+    this.pads = PADS.map((p, i) => ({ ...p, x: side + i * (pw + pg), y: this.padTop + (bottom - this.padTop - ph) * 0.5, w: pw, h: ph, fh, d }));
   }
 
   // ---------- 입력 ----------
   _down(e) {
     e.preventDefault();
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.auto) return;
     const r = this.canvas.getBoundingClientRect();
     const x = ((e.clientX - r.left) * this.W) / (r.width || this.W);
     const y = ((e.clientY - r.top) * this.H) / (r.height || this.H);
@@ -5368,12 +5471,13 @@ class PadGame {
   /** 맞으면 패드 드럼 + 멜로디 음(c = 음) + 화음 + 왼손, 틀리면 드럼만 */
   _sound(c, pad) {
     const a = this.audio;
+    if (this.mute) return;
     try {
       const t = a.ctx.currentTime;
       a.playLane(PADS[pad].lane, t);
       if (!c) return;
       const song = this.level.song;
-      const dur = Math.min(1.2, Math.max(0.3, (c.len * 60) / this.level.bpm / 4));
+      const dur = Math.min(1.2, Math.max(0.22, (c.len * 60) / (this.level.bpm * this.speed) / 4));
       if (a.piano) a.pianoNote(t, c.midi, dur, 0.9, a.sfxBus);
       else a.lead(t, c.midi, dur, a.sfxBus);
       for (const h of pianoHarmony(song, c.bar, c.step, c.midi, c.len >= 4)) a.pianoOr('lead', t, h, dur, a.sfxBus, 0.45);
@@ -5395,19 +5499,28 @@ class PadGame {
       full: this.miss === 0,
       speed: time > 0 ? this.taps / time : 0,
       diff: this.diff,
+      complete: this.complete !== false,
+      done: this.idx,
     };
   }
 
-  _finish(now) {
+  _finish(now, complete = true) {
     this.endAt = now;
+    this.complete = complete;
     this.state = 'over';
     if (typeof requestAnimationFrame === 'undefined') return this.onEnd(this.result());
-    this.confettiAt = now + FLY + FLIP;
+    if (complete) this.confettiAt = now + FLY + FLIP;
     // 마지막 주사위가 굴러 내려앉고 주사위 꽃가루가 쏟아지는 게 보이게 조금 뒤에
+    let wait = complete ? 1300 : 500;
+    const e = this.reel && this.reel.end;
+    if (e && (e.big || e.sub)) {
+      this.endCardAt = now + wait - 200; // 🎬 끝 문구 화면 3.8초
+      wait += 3600;
+    } else if (this.reel) wait += 300;
     setTimeout(() => {
       this.stop();
       this.onEnd(this.result());
-    }, 1300);
+    }, wait);
   }
 
   // ---------- 조각 (불꽃·먼지·글자·작은 주사위) ----------
@@ -5464,7 +5577,7 @@ class PadGame {
         rr(g, p.x - w / 2, p.y - h / 2, w, h, Math.min(w, h) * (p.round ?? 0.22));
         g.stroke();
       } else if (p.kind === 'dust') {
-        g.globalAlpha = 0.3 * (1 - k);
+        g.globalAlpha = 0.16 * (1 - k) * (1 - k);
         g.fillStyle = '#e8ecff';
         g.beginPath();
         g.arc(p.x, p.y, p.w * (0.5 + ease(k) * 0.7), 0, Math.PI * 2);
@@ -5770,9 +5883,11 @@ class PadGame {
     const { g, W, H } = this;
     const dt = this.lastNow ? clamp(now - this.lastNow, 0, 50) : 16;
     this.lastNow = now;
+    if (this.auto) this._autoStep(now);
+    else if (this.maxSec && this.state === 'playing' && this.elapsed(now) > this.maxSec && this.cells[this.idx] && !this.cells[this.idx].got) this._finish(now, false);
     this._img(this._bgSprite(), 0, 0, W, H);
     // 지금 줄이 위에서 두 번째에 오게 (처음 줄은 맨 위)
-    const want = clamp(Math.floor(this.idx / PAD_COLS) - 1, 0, Math.max(0, this.rows - 3));
+    const want = clamp(Math.floor(this.idx / PAD_COLS) - this.focusRow, 0, Math.max(0, this.rows - 3));
     this.scroll += (want - this.scroll) * (1 - Math.pow(0.75, dt / 16.7));
     if (Math.abs(want - this.scroll) < 0.002) this.scroll = want;
     this._updateParts(dt);
@@ -5792,6 +5907,9 @@ class PadGame {
       g.fillStyle = vg;
       g.fillRect(0, 0, W, H);
     }
+    const endCard = this.endCardAt && now >= this.endCardAt;
+    if (this.reel) this._drawReel(now, endCard);
+    if (endCard) this._drawReelEnd(now);
   }
 
   /** 칸 i 의 가운데 (화면 좌표, 지금 스크롤 기준) */
@@ -5995,6 +6113,12 @@ class PadGame {
         for (const sgn of [-1, 1]) for (let q = 0; q < 3; q++) this._part({ kind: 'dust', x: cx + sgn * f * (0.3 + q * 0.08), y: cy + f * 0.44, vx: sgn * (60 + q * 40), vy: -12 - q * 8, w: f * (0.16 - q * 0.03), life: 340 + q * 40 });
         this._part({ kind: 'ring', x: cx, y: cy, w: cell, h: cell, color: mix(p.color, '#ffffff', 0.3), width: 5, grow: 0.45, life: 380 });
         this._sparks(cx, cy, mix(p.color, '#ffffff', 0.35), 12, 240, { g: 500, size: 3.2 });
+        if (c.odd) {
+          // 🎯 다른 주사위는 「딱!」 (2026-11-29 사용자)
+          this._part({ kind: 'ring', x: cx, y: cy, w: cell, h: cell, color: '#ffffff', width: 6, grow: 1.1, life: 460 });
+          this._sparks(cx, cy, '#fff3b0', 14, 380, { g: 400, size: 3.6, life: 520 });
+          this._part({ kind: 'text', front: true, x: cx, y: cy - cell * 0.62, text: '딱!', size: cell * 0.5, color: mix(p.color, '#ffffff', 0.25), stroke: 'rgba(255,255,255,0.95)', life: 620, rise: cell * 0.3 });
+        }
       }
       const e = Math.pow(1 - j, 2) * Math.cos(j * Math.PI * 1.5);
       g.save();
@@ -6112,6 +6236,25 @@ class PadGame {
         g.stroke();
         g.lineCap = 'butt';
       }
+      // 🎬 자동 연주: 손끝이 톡 누르는 그림자
+      const fa = now - this.fingerAt[p.id];
+      if (this.auto && fa >= 0 && fa < 170) {
+        const k = fa / 170;
+        const fr = Math.min(p.w, p.fh) * (0.2 + 0.06 * (1 - k));
+        g.save();
+        g.globalAlpha = 0.5 * (1 - k);
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(cx + p.w * 0.12, cy + p.fh * 0.12, fr, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 0.8 * (1 - k);
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(cx + p.w * 0.12, cy + p.fh * 0.12, fr * (1 + k * 0.8), 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      }
       // 퍼지는 고리 두 겹
       if (since < 360) {
         for (const lag of [0, 70]) {
@@ -6163,6 +6306,14 @@ class PadGame {
   }
 
   _drawHud(now) {
+    const { g, W } = this;
+    g.save();
+    g.translate(0, this.topPad);
+    this._drawHudIn(now);
+    g.restore();
+  }
+
+  _drawHudIn(now) {
     const { g, W } = this;
     const y = this.hudH * 0.52;
     g.textBaseline = 'middle';
@@ -6229,9 +6380,111 @@ class PadGame {
       g.restore();
     }
   }
+
+  // ---------- 🎬 영상 찍기 ----------
+  /** 위 문구(처음 5초만) · 곡 이름 배지 · 아래 문구 (테두리 글씨, 주사위 판·패드는 안 가림) */
+  _drawReel(now, endCard) {
+    const { g, W, H } = this;
+    const r = this.reel;
+    if (this._reelAt == null) this._reelAt = now;
+    const age = (now - this._reelAt) / 1000;
+    const line = (txt, y, px, color, alpha) => {
+      if (!txt || alpha <= 0) return;
+      g.save();
+      g.globalAlpha = alpha;
+      g.font = font(px);
+      const fp = px * Math.min(1, (W * 0.92) / Math.max(1, g.measureText(txt).width));
+      g.font = font(fp);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = fp * 0.22;
+      g.strokeStyle = 'rgba(14,12,44,0.9)';
+      g.strokeText(txt, W / 2, y);
+      g.fillStyle = color;
+      g.fillText(txt, W / 2, y);
+      g.restore();
+    };
+    const top = Math.min(26, W * 0.06);
+    line(r.top, this.topPad * 0.36, top, '#ffffff', 1);
+    if (r.label) line(r.label, this.topPad * 0.36 + top * 1.05, Math.min(15, W * 0.035), '#FFD84A', clamp((6 - age) / 0.6, 0.75, 1));
+    if (!endCard) line(r.bottom, H * 0.972, Math.min(20, W * 0.047), '#ffffff', 0.92);
+  }
+
+  /** 끝 문구: 결과 한 줄 → 큰 문구 톡 → 주황 버튼 (타일 영상과 같은 모양) */
+  _drawReelEnd(now) {
+    const { g, W, H } = this;
+    const e = this.reel.end;
+    const age = (now - this.endCardAt) / 1000;
+    g.fillStyle = `rgba(12,10,36,${0.6 * clamp(age / 0.5, 0, 1)})`;
+    g.fillRect(0, 0, W, H);
+    const fitPx = (txt, maxW, px) => {
+      g.font = font(px);
+      return px * Math.min(1, maxW / Math.max(1, g.measureText(txt).width));
+    };
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(16,12,46,0.95)';
+    const time = this.elapsed(this.endAt).toFixed(1);
+    const head = this.complete === false ? `주사위 ${this.idx}개 완성!` : this.miss ? `${time}초 클리어!` : `실수 0 · ${time}초 클리어!`;
+    const hs = fitPx(head, W * 0.82, W * 0.085);
+    const y0 = H * 0.3;
+    g.globalAlpha = clamp((age - 0.15) / 0.2, 0, 1);
+    g.font = font(hs);
+    g.lineWidth = hs * 0.2;
+    g.strokeText(head, W / 2, y0);
+    g.fillStyle = '#FFD84A';
+    g.fillText(head, W / 2, y0);
+    g.globalAlpha = 1;
+    const a2 = age - 0.6;
+    const words = String(e.big || '').trim();
+    let lines = [words];
+    if (words.length > 9) {
+      const sp = [...words.matchAll(/ /g)].map((m) => m.index);
+      if (sp.length) {
+        const cut = sp.reduce((b, i) => (Math.abs(i - words.length / 2) < Math.abs(b - words.length / 2) ? i : b), sp[0]);
+        lines = [words.slice(0, cut), words.slice(cut + 1)];
+      }
+    }
+    const fs = words ? Math.min(...lines.map((l) => fitPx(l, W * 0.92, W * 0.15))) : 0;
+    const yc = y0 + hs * 0.9 + (fs * 1.15 * lines.length) / 2;
+    if (words && a2 > 0) {
+      const pop = a2 < 0.3 ? 0.6 + 0.4 * ease(a2 / 0.3) + Math.sin((a2 / 0.3) * Math.PI) * 0.15 : 1 + Math.sin(a2 * 5) * 0.02;
+      g.save();
+      g.translate(W / 2, yc);
+      g.scale(pop, pop);
+      g.font = font(fs);
+      g.lineWidth = fs * 0.18;
+      lines.forEach((l, i) => {
+        const y = (i - (lines.length - 1) / 2) * fs * 1.15;
+        g.strokeText(l, 0, y);
+        g.fillStyle = '#FFFFFF';
+        g.fillText(l, 0, y);
+      });
+      g.restore();
+    }
+    const sub = String(e.sub || '').trim();
+    if (sub && a2 > 0.5) {
+      const bs = fitPx(sub, W * 0.8, W * 0.05);
+      g.font = font(bs);
+      g.globalAlpha = clamp((a2 - 0.5) / 0.3, 0, 1);
+      const tw = g.measureText(sub).width + bs * 1.4;
+      const by = (words ? yc + (fs * 1.15 * lines.length) / 2 : y0 + hs) + bs * 1.6;
+      rr(g, W / 2 - tw / 2, by - bs, tw, bs * 2, bs);
+      g.fillStyle = '#FF8A4C';
+      g.fill();
+      g.lineWidth = Math.max(2, bs * 0.12);
+      g.stroke();
+      g.fillStyle = '#FFFFFF';
+      g.fillText(sub, W / 2, by + bs * 0.05);
+    }
+    g.restore();
+  }
 }
 
-return { PADS, PAD_SONGS, PAD_DIFFS, PAD_COLS, PAD_SEG_BARS, padChart, padStars, padGrade, padBetter, PIPS, drawShape, PadGame };
+return { PADS, PAD_SONGS, PAD_DIFFS, PAD_COLS, PAD_SEG_BARS, padChart, PAD_STAGES, padStageChart, padStars, padGrade, padBetter, PIPS, drawShape, PadGame };
 })();
 
 // ---- shop.js ----
@@ -22698,6 +22951,7 @@ const __m_cover = (() => {
 const { Renderer, preloadShopBg } = __m_render;
 const { levelLanes, buildNotes, tempoOf, COUNT_IN_BARS } = __m_charts;
 const { TileGame } = __m_tilegame;
+const { PadGame } = __m_padgame;
 
 const FONT = '"Jua", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
 const INK = '#2B1D3A';
@@ -22884,7 +23138,44 @@ async function makeTileCover({ audio, songId, skin, hue, title, sub, bottom }) {
   }
 }
 
-return { splitTitle, makeReelCover, makeTileCover };
+/**
+ * 🎲 쿵짝 패드 썸네일 (2026-11-29 사용자): 진짜 패드 판을 자동으로 쳐서 「딱!」 주사위가 막 내려앉은 순간
+ *   (불꽃·딱! 글자) 을 1080×1920 으로 찍고 같은 글씨를 얹음. 소리 없음, 시계는 직접 넘김
+ * @param {{ level, chart, title, sub, bottom }} o
+ */
+async function makePadCover({ level, chart, title, sub, bottom }) {
+  try {
+    await Promise.race([document.fonts.load(`40px ${FONT.split(',')[0]}`, `${title}${sub || ''}${bottom || ''}0123456789쿵짝챙딱!COMBO`), new Promise((r) => setTimeout(r, 3000))]);
+  } catch {}
+  const cv = document.createElement('canvas');
+  cv.style.cssText = `position:fixed;left:-20000px;top:0;width:${W}px;height:${H}px;pointer-events:none`;
+  document.body.appendChild(cv);
+  try {
+    // 판 가운데쯤(위 글씨에 안 가리게 지금 줄을 아래로)
+    const g = new PadGame({ audio: null, canvas: cv, level, chart, auto: true, mute: true, dpr: 3, focusRow: 3, onEnd: () => {} });
+    g.resize();
+    g.state = 'playing';
+    g.autoAt = 0;
+    const odd = chart.cells.filter((c) => c.odd && c.i >= 13).map((c) => c.i);
+    const target = odd[1] ?? odd[0] ?? Math.min(chart.cells.length - 1, 17);
+    for (let t = 0, k = 0; k < 6000; k++, t += 1000 / 30) {
+      g._draw(t);
+      const c = g.cells[target];
+      if (c && c.done && t - c.at >= 90 + 210 + 110) break;
+      if (g.state !== 'playing') break;
+    }
+    const out = document.createElement('canvas');
+    out.width = cv.width;
+    out.height = cv.height;
+    out.getContext('2d').drawImage(cv, 0, 0);
+    drawCoverText(out, { title, sub, bottom });
+    return out;
+  } finally {
+    cv.remove();
+  }
+}
+
+return { splitTitle, makeReelCover, makeTileCover, makePadCover };
 })();
 
 // ---- avatars.js ----
@@ -23365,7 +23656,7 @@ const __m_main = (() => {
 const { LEVELS, getLevel, levelLanes, DIFFICULTY_WORDS, STAR_RULES, ENDLESS_ID, LAST_LEVEL_ID, MAIN_LEVELS, levelLabel, makeEndless, isUnlocked, unlockHint, nextChallenge, DIAMOND_RULES, roundInfo, ENDLESS_FROM, LEVEL_ENDLESS_STEP, makeLevelEndless, levelEndlessBase, levelEndlessId, needsVerify, FREE_UPTO, isClosed, prevOpenId, nextOpenId, STUDIO_LEVELS, getStudioLevel, levelSurvivalId, levelSurvivalBase, COUNT_IN_BARS, ROUND_BARS, BEAT_ID, makeBeatReel, beatOpts, beatSeconds, BEAT_MAX_ROUNDS, BEAT_STYLES, BEAT_DIFFS, beatStyleName, QUIZ_BARS, quizId, isQuizId, makeQuizLevel, quizSeconds, STEPS_PER_BAR, CHAR_LANES, KICK, SNARE, HAT, CRASH, parseChord, noteCount } = __m_charts;
 const { todayMission, missionDone, streakView, markDone } = __m_daily;
 const { PianoPreview, P2_SONGS } = __m_piano2;
-const { PadGame, PAD_SONGS, PAD_DIFFS, padChart, padBetter } = __m_padgame;
+const { PadGame, PAD_SONGS, PAD_DIFFS, PAD_STAGES, PADS, padChart, padStageChart, padBetter } = __m_padgame;
 const { DECO_THEMES, NOTE_FREE, SHOP_ITEMS, RARITY, RARITY_NAME, priceOf, gemPriceOf, legacyRefund, LIMITED, onSale } = __m_shop;
 const { startShopPreview, startTileShopPreview, stopShopPreview, drawKitCloseup } = __m_shoppreview;
 const { separateVocals, resample } = __m_vocalsep;
@@ -23387,7 +23678,7 @@ const { buddyUrl, loadBuddies } = __m_buddies;
 const { groupStarting, THEMES, SHOP_KITS } = __m_themes;
 const { newsFor } = __m_news;
 const { RoomClient, roomOutcome, survivalOutcome } = __m_room;
-const { makeReelCover, makeTileCover } = __m_cover;
+const { makeReelCover, makeTileCover, makePadCover } = __m_cover;
 const { barEnergy, detectBeat, monoOf, songChart, songTiles } = __m_beatsync;
 const { seasonLeftText, BOARD_LABEL, seasonAt } = __m_season;
 const { AVATARS, avatarHtml, cleanAvatar, cleanIntro, INTRO_MAX, PROF_BGS, profBg, profBgStyle } = __m_avatars;
@@ -28070,11 +28361,24 @@ const STUDIO_TEXT = {
   quiz: { top: '이 노래 제목 맞혀봐!', bottom: '정답은 영상 끝에 · 댓글로 먼저!' },
   fail: { top: '이 정도는 쉽지 ㅋㅋ', bottom: '이거 깰 수 있는 사람?' },
   tile: { top: '이 속도 버틸 수 있음?', bottom: '프로필 링크에서 직접 쳐보기' },
+  pad: { top: '중간에 딱! 나오는 거 보임?', bottom: '프로필 링크에서 직접 쳐보기' },
 };
 /** 🎹 타일 영상 끝 문구 기본값 (실패 영상처럼 끝에 크게, 2026-11-28 사용자) */
 const TILE_END = { big: '너도 이거 깰 수 있음?', sub: '프로필 링크에서 도전' };
 /** 🎹 영상 찍기를 피아노 타일로 (2026-11-27 사용자 '타일로 릴스 찍고 싶어') */
 const isTileStudio = () => state.studio.game === 'tile';
+/** 🎲 쿵짝 패드로 영상 찍기 (2026-11-29 사용자 '이것도 릴스 올리게, 영상 찍기·썸네일까지') — 운영자(/?pad=okay) 기기만 */
+const isPadStudio = () => state.studio.game === 'pad' && padOn();
+const PAD_LENS = [20, 30, 45, 0];
+const PAD_SPEEDS = [1, 1.5, 2];
+/** 영상 찍기에서 고른 패드 판: 'st:N'(딱! 스테이지) / 'song:ID'(노래 · 보통) */
+function studioPadPick() {
+  const v = String(state.studio.padSel || 'st:0');
+  const m = /^song:(\d+)$/.exec(v);
+  if (m && PAD_SONGS.includes(Number(m[1]))) return padPick({ tab: 'song', song: Number(m[1]), diff: 'normal' });
+  const n = Number(v.slice(3));
+  return padPick({ tab: 'stage', stage: Number.isFinite(n) ? n : 0 });
+}
 const isQuizFormat = () => state.studio.format === 'quiz';
 /** 💀 실패 영상: 잘 치다가 일부러 MISS 를 줄줄이 → 하트가 다 떨어져 끝 → 도발 문구 */
 const isFailFormat = () => state.studio.format === 'fail';
@@ -28088,6 +28392,7 @@ function failLevel(lv) {
 const studioPlayId = () => (isQuizFormat() && typeof state.studio.level === 'number' ? quizId(state.studio.level, state.studio.quizBars ?? 8) : state.studio.level);
 const STUDIO_CHALLENGES = [4, 7];
 function studioDefaults(id) {
+  if (isPadStudio()) return STUDIO_TEXT.pad;
   if (isTileStudio()) return STUDIO_TEXT.tile;
   if (isQuizFormat()) return STUDIO_TEXT.quiz;
   if (isFailFormat()) return STUDIO_TEXT.fail;
@@ -28102,7 +28407,7 @@ function pickStudioLevel(id) {
   const top = $('#studio-top');
   const bottom = $('#studio-bottom');
   // 기본 문구 그대로였으면 새 기본 문구로 바꿔 줌 (직접 쓴 문구는 그대로)
-  const all = [STUDIO_TEXT.level, STUDIO_TEXT.tile, STUDIO_TEXT.beat, STUDIO_TEXT.beatSteady, { top: '드롭에서 엄지 터짐 주의', bottom: '빌드업 끝까지 따라와 봐' }, { top: '이 노래 엄지로 드럼 커버', bottom: '프로필 링크에서 직접 쳐보기' }, STUDIO_TEXT.quiz, STUDIO_TEXT.fail, ...STUDIO_CHALLENGES.map(STUDIO_TEXT.challenge)];
+  const all = [STUDIO_TEXT.level, STUDIO_TEXT.tile, STUDIO_TEXT.pad, STUDIO_TEXT.beat, STUDIO_TEXT.beatSteady, { top: '드롭에서 엄지 터짐 주의', bottom: '빌드업 끝까지 따라와 봐' }, { top: '이 노래 엄지로 드럼 커버', bottom: '프로필 링크에서 직접 쳐보기' }, STUDIO_TEXT.quiz, STUDIO_TEXT.fail, ...STUDIO_CHALLENGES.map(STUDIO_TEXT.challenge)];
   const after = studioDefaults(id);
   if (!top.value.trim() || all.some((d) => d.top === top.value.trim())) top.value = after.top;
   if (!bottom.value.trim() || all.some((d) => d.bottom === bottom.value.trim())) bottom.value = after.bottom;
@@ -28147,12 +28452,32 @@ function fillQuizBars() {
 /** 형식(그냥 치기 / 노래 맞히기)에 맞는 곡 버튼들 */
 function renderStudioLevels() {
   const st = state.studio;
-  const tile = isTileStudio();
-  $$('#studio-game button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sgame === (tile ? 'tile' : 'drum'))));
+  const padS = isPadStudio();
+  const tile = isTileStudio() && !padS;
+  $('#sgame-pad').hidden = !padOn();
+  $$('#studio-game button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sgame === (padS ? 'pad' : tile ? 'tile' : 'drum'))));
   $('#screen-studio .studio').classList.toggle('tile-on', tile);
+  $('#screen-studio .studio').classList.toggle('pad-on', padS);
   $('#tile-laps-wrap').hidden = !tile;
-  $('#tile-end-wrap').hidden = !tile;
+  $('#tile-end-wrap').hidden = !(tile || padS);
   $('#tile-song-wrap').hidden = !tile;
+  $('#pad-len-wrap').hidden = !padS;
+  $('#pad-speed-wrap').hidden = !padS;
+  if (padS) {
+    const sel = String(st.padSel || 'st:0');
+    if (!PAD_LENS.includes(st.padLen)) st.padLen = 30;
+    $('#pad-len').value = String(st.padLen);
+    if (!PAD_SPEEDS.includes(st.padSpeed)) st.padSpeed = 1.5;
+    $('#pad-speed').value = String(st.padSpeed);
+    $('#studio-levels').innerHTML =
+      PAD_STAGES.map((sg, n) => `<button class="chip-hot" data-studio-pad="st:${n}" aria-pressed="${sel === 'st:' + n}">🎯 ${n + 1}. ${escapeHtml(getLevel(sg.song).name)} · ${escapeHtml(padStageSub(sg).split(' · ')[0])}</button>`).join('') +
+      PAD_SONGS.map((id) => `<button data-studio-pad="song:${id}" aria-pressed="${sel === 'song:' + id}">🎵 ${escapeHtml(getLevel(id).name)} · 보통</button>`).join('');
+    $('#quiz-len').hidden = true;
+    $('#fail-len').hidden = true;
+    $('#studio-top-label').textContent = '위 (훅)';
+    $('#studio-bottom-label').textContent = '아래 (유도)';
+    return;
+  }
   if (tile) {
     const mine = !!(my.buf && my.bpm);
     if (!(st.tileSong === 'my' && mine) && !TILE_SONGS.some((t) => t.id === st.tileSong)) st.tileSong = TILE_SONGS[0].id;
@@ -28189,13 +28514,14 @@ function renderStudioLevels() {
 function pickStudioGame(game) {
   const st = state.studio;
   const prevSub = curCoverSub();
-  st.game = game === 'tile' ? 'tile' : 'drum';
-  if (st.game === 'tile') {
+  st.game = game === 'tile' ? 'tile' : game === 'pad' && padOn() ? 'pad' : 'drum';
+  if (st.game === 'tile' || st.game === 'pad') {
     const top = $('#studio-top');
     const bottom = $('#studio-bottom');
-    const all = [STUDIO_TEXT.level, STUDIO_TEXT.quiz, STUDIO_TEXT.fail, STUDIO_TEXT.beat, STUDIO_TEXT.beatSteady, ...STUDIO_CHALLENGES.map(STUDIO_TEXT.challenge)];
-    if (!top.value.trim() || all.some((d) => d.top === top.value.trim())) top.value = STUDIO_TEXT.tile.top;
-    if (!bottom.value.trim() || all.some((d) => d.bottom === bottom.value.trim())) bottom.value = STUDIO_TEXT.tile.bottom;
+    const want = STUDIO_TEXT[st.game];
+    const all = [STUDIO_TEXT.level, STUDIO_TEXT.quiz, STUDIO_TEXT.fail, STUDIO_TEXT.beat, STUDIO_TEXT.beatSteady, STUDIO_TEXT.tile, STUDIO_TEXT.pad, ...STUDIO_CHALLENGES.map(STUDIO_TEXT.challenge)];
+    if (!top.value.trim() || all.some((d) => d.top === top.value.trim())) top.value = want.top;
+    if (!bottom.value.trim() || all.some((d) => d.bottom === bottom.value.trim())) bottom.value = want.bottom;
     renderStudioLevels();
   } else {
     renderStudioLevels();
@@ -28236,6 +28562,10 @@ function openStudio() {
   if ($('#screen-tplay').classList.contains('reel')) {
     stopTile();
     $('#screen-tplay').classList.remove('reel');
+  }
+  if ($('#screen-padplay').classList.contains('reel')) {
+    stopPad();
+    $('#screen-padplay').classList.remove('reel');
   }
   if (isQuizFormat() && (typeof st.level !== 'number' || !getLevel(st.level))) st.level = 2;
   if (isFailFormat() && (typeof st.level !== 'number' || !getLevel(st.level))) st.level = getLevel(9) ? 9 : 2;
@@ -28725,7 +29055,11 @@ const tileCoverSub = (id = state.studio.tileSong) => {
   return lv ? `${lv.composer} ${lv.name} · 피아노 타일` : '';
 };
 /** 지금 고른 것(드럼 단계 / 타일 곡)의 자동 곡 배지 */
-const curCoverSub = () => (isTileStudio() ? tileCoverSub() : coverSubOf(playable(state.studio.level)));
+const padCoverSub = () => {
+  const pk = studioPadPick();
+  return pk.level ? `${pk.level.composer} ${pk.level.name} · 쿵짝 패드` : '';
+};
+const curCoverSub = () => (isPadStudio() ? padCoverSub() : isTileStudio() ? tileCoverSub() : coverSubOf(playable(state.studio.level)));
 /** 곡·게임을 바꿀 때: 배지가 자동 값(prev)이었으면 새 자동 값으로 (직접 고쳤으면 그대로) */
 function refreshCoverSub(prev) {
   if (!coverOn()) return;
@@ -28749,10 +29083,11 @@ function saveCoverForm() {
 /** 🖼 릴스 썸네일: 고른 곡의 게임 화면 + 직접 쓴 문구로 1080×1920 표지 */
 async function studioCover() {
   const st = state.studio;
-  const tile = isTileStudio();
+  const padS = isPadStudio();
+  const tile = isTileStudio() && !padS;
   const song = tile ? tileSong(tileId(st.tileSong)) || tileSong(tileId(TILE_SONGS[0].id)) : null;
-  const lv = tile ? null : playable(st.level);
-  if (tile ? !song : !lv) return;
+  const lv = tile || padS ? null : playable(st.level);
+  if (!padS && (tile ? !song : !lv)) return;
   saveCoverForm();
   const l1 = $('#cover-l1').value.trim();
   const l2 = $('#cover-l2').value.trim();
@@ -28767,7 +29102,11 @@ async function studioCover() {
     applyDeco(); // 장착한 것 최신으로 (첫 판 전이면 아직 안 불렸을 수 있음)
     const deco = skin ? { bgPick: renderer.bgPick, kitPick: renderer.kitPick, photoDim: renderer.photoDim, bgPhoto: renderer.bgPhoto, uiStyle: renderer.uiStyle } : null;
     let canvas;
-    if (tile) {
+    if (padS) {
+      // 🎲 쿵짝 패드 썸네일: 진짜 패드 판을 자동으로 쳐서 주사위가 굴러가는 순간
+      const pk = studioPadPick();
+      canvas = await makePadCover({ level: pk.level, chart: pk.chart, title: top, sub, bottom });
+    } else if (tile) {
       // 🎹 타일 썸네일: 「꾸미기」 체크면 장착한 타일 스킨, 끄면 기본 타일
       const tskin = skin ? tileSkin() : { key: 'basic', palette: null, fx: null };
       canvas = await makeTileCover({ audio, songId: song.id, skin: tskin, hue: TILE_HUES[(song.order - 1) % TILE_HUES.length], title: top, sub, bottom });
@@ -28780,7 +29119,7 @@ async function studioCover() {
       }
     }
     const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-    const file = new File([blob], `okaystra-cover-${tile ? 'tile-' + song.id : lv.id}.png`, { type: 'image/png' });
+    const file = new File([blob], `okaystra-cover-${padS ? 'pad' : tile ? 'tile-' + song.id : lv.id}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
@@ -28810,7 +29149,12 @@ async function studioStart() {
   st.quizBars = Number($('#quiz-bars').value || st.quizBars || 8);
   st.failSec = Number($('#fail-secs').value || st.failSec || 12);
   st.tileLaps = Number($('#tile-laps').value || st.tileLaps || 1);
-  save('studio', { level: st.level, mode: st.mode, top: st.top, bottom: st.bottom, file: st.file, skin: st.skin, format: st.format || 'play', quizBars: st.quizBars, failSec: st.failSec, game: st.game || 'drum', tileSong: st.tileSong, tileLaps: st.tileLaps, endText: st.endText, endSub: st.endSub });
+  st.padLen = Number($('#pad-len').value);
+  if (!PAD_LENS.includes(st.padLen)) st.padLen = 30;
+  st.padSpeed = Number($('#pad-speed').value);
+  if (!PAD_SPEEDS.includes(st.padSpeed)) st.padSpeed = 1.5;
+  save('studio', { level: st.level, mode: st.mode, top: st.top, bottom: st.bottom, file: st.file, skin: st.skin, format: st.format || 'play', quizBars: st.quizBars, failSec: st.failSec, game: st.game || 'drum', tileSong: st.tileSong, tileLaps: st.tileLaps, endText: st.endText, endSub: st.endSub, padSel: st.padSel, padLen: st.padLen, padSpeed: st.padSpeed });
+  if (isPadStudio()) return studioPadStart();
   if (isTileStudio()) return studioTileStart();
   const playId = studioPlayId();
   closeModal('modal-studio-done');
@@ -29020,12 +29364,72 @@ async function studioTileStart() {
   if (st.file) startRecorder($('#tp-canvas'));
   g.start();
 }
-async function studioTileFinish(r) {
+/** 🎲 쿵짝 패드로 영상 찍기: 9:16 패드 화면에 위·아래 문구, 자동 연주(멜로디 박자대로 맞는 패드) / 내가 직접. 기록 없음 */
+async function studioPadStart() {
   const st = state.studio;
+  const pk = studioPadPick();
+  if (!pk.level) return;
+  closeModal('modal-studio-done');
+  await audio.unlock();
+  st.active = true;
+  stopPad();
+  const scr = $('#screen-padplay');
+  scr.classList.add('reel');
+  show('screen-padplay');
+  padLayers(null);
+  padStageSize();
+  audio.ensure();
+  await Promise.race([audio.loadPiano(), new Promise((r) => setTimeout(r, 3000))]);
+  const speed = st.mode === 'auto' ? st.padSpeed || 1.5 : 1;
+  const label = `🎲 ${pk.level.name} · ${Math.round(pk.level.bpm * speed)} BPM`;
+  await fontsReady(`${st.top}${st.bottom}${label}${st.endText || ''}${st.endSub || ''}주사위개완성초클리어실수딱!PERFECTCLEAR0123456789/`);
+  if (!st.active) return;
+  padStageSize();
+  const g = new PadGame({
+    audio,
+    canvas: $('#pad-canvas'),
+    level: pk.level,
+    chart: pk.chart,
+    auto: st.mode === 'auto',
+    maxSec: st.padLen || 0,
+    speed,
+    reel: { top: st.top, bottom: st.bottom, label, end: st.endText || st.endSub ? { big: st.endText, sub: st.endSub } : null },
+    onEnd: (r) => studioPadFinish(r),
+  });
+  pad.game = g;
+  g.resize();
+  g._draw(performance.now()); // 첫 화면을 먼저 그려 둠
+  const box = $('#pad-count');
+  box.hidden = false;
+  $('#pad-count-msg').textContent = st.file ? '녹화 준비 중… 화면 그대로 영상으로 저장돼요' : st.mode === 'auto' ? '폰 화면 녹화 켜셨나요? 곧 시작해요' : '폰 화면 녹화 켜셨나요? 끝나면 패드를 쳐요';
+  for (const n of ['3', '2', '1']) {
+    $('#pad-count-num').textContent = n;
+    await new Promise((r) => setTimeout(r, 800));
+    if (!st.active || pad.game !== g) {
+      box.hidden = true;
+      return;
+    }
+  }
+  box.hidden = true;
+  if (st.file) startRecorder($('#pad-canvas'));
+  g.start();
+}
+async function studioPadFinish(r) {
+  pad.game = null;
+  const msg = r.complete ? `영상이 만들어졌어요 (${r.time.toFixed(1)}초 · 실수 ${r.miss}). 저장해서 릴스에 올려보세요!` : `영상이 만들어졌어요 (주사위 ${r.done}개). 저장해서 릴스에 올려보세요!`;
+  return studioReelDone(msg, 300);
+}
+async function studioTileFinish(r) {
   if (tp.game) tp.game = null;
+  const st = state.studio;
+  return studioReelDone(`영상이 만들어졌어요 (${fmt(r.tiles)}점). 저장해서 릴스에 올려보세요!`, st.endText || st.endSub ? 400 : 1200);
+}
+/** 타일·패드 영상이 끝남 → 녹화 멈추고 저장 창 */
+async function studioReelDone(doneMsg, tail) {
+  const st = state.studio;
   if (!st.active) return;
   // 마지막 장면(별·다이아 / 끝 문구)을 잠깐 더 담기 — 끝 문구는 판이 이미 3.8초 보여 줌
-  await new Promise((res) => setTimeout(res, st.endText || st.endSub ? 400 : 1200));
+  await new Promise((res) => setTimeout(res, tail));
   const blob = await stopRecorder();
   st.active = false;
   const video = $('#studio-video');
@@ -29041,7 +29445,7 @@ async function studioTileFinish(r) {
     };
     video.hidden = false;
     $('#btn-studio-save').hidden = false;
-    $('#studio-done-msg').textContent = `영상이 만들어졌어요 (${fmt(r.tiles)}점). 저장해서 릴스에 올려보세요!`;
+    $('#studio-done-msg').textContent = doneMsg;
   } else {
     video.hidden = true;
     $('#btn-studio-save').hidden = true;
@@ -29054,7 +29458,7 @@ async function studioSave() {
   const st = state.studio;
   if (!st.blob) return;
   const ext = st.blob.type.includes('mp4') ? 'mp4' : 'webm';
-  const file = new File([st.blob], `okaystra-${isTileStudio() ? 'tile-' + st.tileSong : isQuizFormat() ? 'quiz-' + st.level : isFailFormat() ? 'fail-' + st.level : isChallengeId(st.level) ? 'challenge' : st.level + '단계'}.${ext}`, { type: st.blob.type });
+  const file = new File([st.blob], `okaystra-${isPadStudio() ? 'pad-' + String(st.padSel || 'st:0').replace(':', '') : isTileStudio() ? 'tile-' + st.tileSong : isQuizFormat() ? 'quiz-' + st.level : isFailFormat() ? 'fail-' + st.level : isChallengeId(st.level) ? 'challenge' : st.level + '단계'}.${ext}`, { type: st.blob.type });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file] });
@@ -29078,6 +29482,7 @@ async function studioStop() {
   $('#studio-count').hidden = true;
   if (state.game) state.game.stop();
   stopTile();
+  stopPad();
   await stopRecorder();
   state.auto = false;
   $('#screen-game').classList.remove('studio-mode');
@@ -29932,7 +30337,27 @@ const P2_POLL = 'piano2';
 // ---------------- 🥁 쿵짝 패드 미리보기 (2026-11-28, 운영자만 /?pad=okay) ----------------
 //   위 주사위 칸을 순서대로 읽고 같은 눈 패드(쿵·짝·챙)를 누를 때마다 한 칸 채움(박자 판정 없음, 누를 때마다 멜로디 다음 음).
 //   기록 = 시간·실수, 폰에만(padBest), 서버·랭킹·코인 없음
-const pad = { song: Number(load('padSong', PAD_SONGS[0])) || PAD_SONGS[0], diff: load('padDiff', 'normal') || 'normal', game: null };
+const pad = { song: Number(load('padSong', PAD_SONGS[0])) || PAD_SONGS[0], diff: load('padDiff', 'normal') || 'normal', tab: load('padTab', 'stage') === 'song' ? 'song' : 'stage', stage: Number(load('padStage', 0)) || 0, game: null };
+/** 🎯 딱! 스테이지 한 줄 설명: 「짝 쭉 → 쿵 딱!」 */
+function padStageSub(sg) {
+  const nm = (i) => PADS[i].name;
+  const mains = (Array.isArray(sg.main) ? sg.main : [sg.main]).map(nm).join('·');
+  const hit = typeof sg.hit === 'number' ? nm(sg.hit) : sg.hit === 'next' ? '다음 것' : '다른 것';
+  return `${mains} 쭉 → ${hit} 딱! · ${sg.at === 'end' ? `${sg.every}개째마다` : `${sg.every}개 안에 하나`}`;
+}
+/** 지금 고른 판: { level, chart, key, name } (o.stage·o.song 으로 다른 판도) */
+function padPick(o = {}) {
+  const tab = o.tab || pad.tab;
+  if (tab === 'stage') {
+    const n = Math.max(0, Math.min(PAD_STAGES.length - 1, o.stage ?? pad.stage));
+    const lv = getLevel(PAD_STAGES[n].song);
+    return { level: lv, chart: padStageChart(lv, n), key: `st:${n}`, name: `🎯 ${n + 1}단계 · ${lv.name}` };
+  }
+  const id = o.song ?? pad.song;
+  const diff = o.diff || pad.diff;
+  const lv = getLevel(id);
+  return { level: lv, chart: padChart(lv, diff), key: `${id}:${diff}`, name: `${lv.name} · ${(PAD_DIFFS.find((d) => d.id === diff) || {}).name || ''}` };
+}
 function padOn() {
   return !!load('padPreview', false);
 }
@@ -29949,6 +30374,18 @@ function renderPad() {
   if (!PAD_SONGS.includes(pad.song)) pad.song = PAD_SONGS[0];
   if (!PAD_DIFFS.some((d) => d.id === pad.diff)) pad.diff = 'normal';
   const bests = load('padBest', {}) || {};
+  $$('#pad-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === pad.tab)));
+  $('#pad-diffs').hidden = pad.tab === 'stage';
+  if (pad.tab === 'stage') {
+    $('#pad-songs').innerHTML = PAD_STAGES.map((sg, n) => {
+      const lv = getLevel(sg.song);
+      const b = bests[`st:${n}`];
+      const rec = b && Number.isFinite(b.time) ? ` · ★${b.stars} ${b.time.toFixed(1)}초` : '';
+      return `<button type="button" data-action="pad-stage" data-id="${n}" class="${n === pad.stage ? 'on' : ''}"><b>${n + 1}. ${escapeHtml(lv.name)}</b><small>${escapeHtml(padStageSub(sg) + rec)}</small></button>`;
+    }).join('');
+    $('#pad-diff-hint').textContent = '같은 주사위가 쭉 이어지다 중간에 하나 딱! 나와요';
+    return;
+  }
   $('#pad-songs').innerHTML = PAD_SONGS.map((id) => {
     const lv = getLevel(id);
     const b = bests[`${id}:${pad.diff}`];
@@ -29960,13 +30397,13 @@ function renderPad() {
     const odd = Math.round((cells.filter((c) => c.odd).length / cells.length) * 100);
     return `<button type="button" data-action="pad-diff" data-id="${d.id}" class="${d.id === pad.diff ? 'on' : ''}">${d.name}<small>바뀜 ${odd}%</small></button>`;
   }).join('');
-  $('#pad-diff-hint').textContent = pad.diff === 'hard' ? '어려움은 앞 칸에 색이 없어요 · 눈 개수만 보고 읽어요' : '';
+  $('#pad-diff-hint').textContent = pad.diff === 'hard' ? '어려움은 다른 주사위가 더 자주 나와요' : '';
 }
 function padStageSize() {
   const st = $('#pad-stage');
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const w = Math.min(vw, Math.round(vh * 0.62));
+  const w = Math.min(vw, Math.round(vh * ($('#screen-padplay').classList.contains('reel') ? 9 / 16 : 0.62)));
   st.style.width = w + 'px';
   st.style.height = vh + 'px';
   st.style.left = Math.round((vw - w) / 2) + 'px';
@@ -29990,11 +30427,12 @@ async function padPlay() {
   await Promise.race([Promise.all([audio.loadPiano(), orch]), new Promise((r) => setTimeout(r, 3000))]);
   if (!$('#screen-padplay').classList.contains('active')) return;
   padStageSize();
+  const pk = padPick();
   const g = new PadGame({
     audio,
     canvas: $('#pad-canvas'),
-    level: getLevel(pad.song),
-    diff: pad.diff,
+    level: pk.level,
+    chart: pk.chart,
     onEnd: (r) => padEnd(r),
   });
   pad.game = g;
@@ -30007,15 +30445,14 @@ function stopPad() {
 function padEnd(r) {
   pad.game = null;
   const bests = load('padBest', {}) || {};
-  const key = `${pad.song}:${pad.diff}`;
+  const pk = padPick();
+  const key = pk.key;
   const isNew = padBetter(r, bests[key]);
   if (isNew) {
     bests[key] = { time: r.time, miss: r.miss, stars: r.stars, at: Date.now() };
     save('padBest', bests);
   }
-  const lv = getLevel(pad.song);
-  const dn = (PAD_DIFFS.find((d) => d.id === pad.diff) || {}).name || '';
-  $('#pad-res-song').textContent = `${lv.name} · ${dn}`;
+  $('#pad-res-song').textContent = pk.name;
   $('#pad-res-buddy').src = `assets/mascot/${r.stars >= 2 ? 'kong_cheer' : r.stars === 1 ? 'kong_idle' : 'kong_miss'}.webp`;
   $$('#pad-res-stars i').forEach((el, i) => {
     el.className = i < r.stars ? 'on' : '';
@@ -32098,6 +32535,16 @@ const ACTIONS = {
     save('padSong', pad.song);
     renderPad();
   },
+  'pad-tab': (el) => {
+    pad.tab = el.dataset.id === 'song' ? 'song' : 'stage';
+    save('padTab', pad.tab);
+    renderPad();
+  },
+  'pad-stage': (el) => {
+    pad.stage = Number(el.dataset.id) || 0;
+    save('padStage', pad.stage);
+    renderPad();
+  },
   'pad-diff': (el) => {
     pad.diff = el.dataset.id;
     save('padDiff', pad.diff);
@@ -32542,6 +32989,14 @@ function bindActions() {
       const v = sl.dataset.studioLevel;
       pickStudioLevel(/^\d+$/.test(v) ? Number(v) : v);
       $$('#studio-levels button').forEach((b) => b.setAttribute('aria-pressed', b === sl));
+      return;
+    }
+    const spd = e.target.closest('[data-studio-pad]');
+    if (spd) {
+      const prevSub = curCoverSub();
+      state.studio.padSel = spd.dataset.studioPad;
+      refreshCoverSub(prevSub);
+      renderStudioLevels();
       return;
     }
     const stt = e.target.closest('[data-studio-tile]');

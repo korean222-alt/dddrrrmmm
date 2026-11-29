@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Jua&display=swap" />
-  <link rel="stylesheet" href="css/style.css?v=78fce29de9" />
+  <link rel="stylesheet" href="css/style.css?v=0342df8afd" />
 </head>
 <body>
   <div id="app">
@@ -686,6 +686,7 @@
           <div class="seg" id="studio-game">
             <button data-sgame="drum" aria-pressed="true"><b>🥁 드럼</b><small>엄지로 쿵·짝</small></button>
             <button data-sgame="tile" aria-pressed="false"><b>🎹 피아노 타일</b><small>내려오는 타일 치기</small></button>
+            <button data-sgame="pad" id="sgame-pad" aria-pressed="false" hidden><b>🎲 쿵짝 패드</b><small>주사위 눈만큼 톡톡</small></button>
           </div>
         </div>
         <div class="studio-block" id="studio-format-block">
@@ -719,6 +720,8 @@
             </div>
           </div>
           <div class="chips" id="studio-levels"></div>
+          <label class="field quiz-len" id="pad-len-wrap" hidden><span>길이 <small class="muted">자동 연주는 멜로디 박자대로</small></span><select id="pad-len"><option value="20">20초</option><option value="30">30초</option><option value="45">45초</option><option value="0">끝까지</option></select></label>
+          <label class="field quiz-len" id="pad-speed-wrap" hidden><span>빠르기 <small class="muted">자동 연주 · 노래도 같이 빨라져요</small></span><select id="pad-speed"><option value="1">곡 빠르기 그대로</option><option value="1.5">1.5배</option><option value="2">2배 (영상처럼 빠르게)</option></select></label>
           <label class="field quiz-len" id="tile-laps-wrap" hidden><span>길이</span><select id="tile-laps"><option value="1">1바퀴 · 별 3개까지</option><option value="2">2바퀴 · 다이아 1개까지</option><option value="4">끝까지 · 다이아 3개 (점점 빨라짐)</option></select></label>
         </div>
         <!-- 운영자 전용 (/?thumb=okay 기기에서만): 유행곡 BPM 에 맞춘 레벨업 챌린지. 노래는 안 넣음 -->
@@ -933,6 +936,10 @@
           <p>같은 눈 패드를 눈 개수만큼 눌러 주사위를 채워요</p>
           <div class="pad-legend"><span class="pl-0"><i><u></u></i>쿵</span><span class="pl-1"><i><u></u><u></u></i>짝</span><span class="pl-2"><i><u></u><u></u><u></u></i>챙</span></div>
         </div>
+        <div class="seg pad-tabs" id="pad-tabs">
+          <button type="button" data-action="pad-tab" data-id="stage" aria-pressed="true"><b>🎯 딱! 스테이지</b></button>
+          <button type="button" data-action="pad-tab" data-id="song" aria-pressed="false"><b>🎵 노래</b></button>
+        </div>
         <div class="p2-songs" id="pad-songs"></div>
         <div class="pad-diffs" id="pad-diffs"></div>
         <p class="hint" id="pad-diff-hint"></p>
@@ -942,6 +949,8 @@
     <section id="screen-padplay" class="screen" aria-label="쿵짝 패드 치기">
       <div class="p2-stage" id="pad-stage">
         <canvas id="pad-canvas"></canvas>
+        <div class="studio-count" id="pad-count" hidden><b id="pad-count-num">3</b><span id="pad-count-msg"></span></div>
+        <button class="studio-stop pad-reel-stop" data-action="studio-stop" aria-label="녹화 그만"><span data-icon="close"></span></button>
         <button class="p2-pause" data-action="pad-pause" aria-label="일시정지"><i></i><i></i></button>
         <div class="p2-layer" id="pad-paused" hidden>
           <div class="p2-sheet">
@@ -1655,6 +1664,6 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/app.js?v=8d3cb160ee" defer></script>
+  <script src="js/app.js?v=d2ebfe1f78" defer></script>
 </body>
 </html>

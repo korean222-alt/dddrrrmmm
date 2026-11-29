@@ -2139,3 +2139,12 @@ html.has-tabs .screen.active:not(#screen-home2) { padding-bottom: calc(96px + va
 .pad-diffs button.on { background: #fff1e6; box-shadow: inset 0 0 0 3px var(--grass), 0 3px 0 var(--ink); }
 .pad-go { font-size: 20px; padding: 14px; }
 #screen-pad .hint { margin: 0; text-align: center; color: rgba(255, 255, 255, 0.72); }
+/* 🎯 쿵짝 패드 탭 (딱! 스테이지 / 노래) */
+.pad-tabs button { text-align: center; padding: 9px 8px; }
+.pad-tabs button b { font-size: 16px; }
+#pad-songs button small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 🎬 쿵짝 패드로 영상 찍기: 9:16, 일시정지 대신 ✕ */
+#screen-padplay .pad-reel-stop { display: none; }
+#screen-padplay.reel .p2-pause { display: none; }
+#screen-padplay.reel .pad-reel-stop { display: grid; z-index: 7; }
+.studio.pad-on #studio-format-block, .studio.pad-on #beat-block { display: none !important; }
