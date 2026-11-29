@@ -6827,7 +6827,7 @@ function padEnd(r) {
   };
   padLayers('pad-over');
   requestAnimationFrame(step);
-  audio.unlock().then(() => audio.sfxFile(r.stars >= 2 ? 'cheer' : 'combo', 0.7)).catch(() => {});
+  // 🔔 환호는 판이 끝나는 순간 PadGame 이 이미 냄 (주사위·금화 쏟아질 때)
 }
 
 const P2_NAME = { tiles: 'A 타일', keys: 'B 건반' };

@@ -297,6 +297,9 @@ export class PadGame {
     for (const ev of ['touchstart', 'touchmove', 'touchend']) c.addEventListener(ev, this._onTouch, { passive: false });
     this.state = 'playing';
     if (this.auto) this.autoAt = nowMs() + 700;
+    try {
+      if (!this.mute && this.audio.loadTrack) this.audio.loadTrack('assets/sfx/cheer.mp3'); // 끝날 때 환호 (미리 받아 둠)
+    } catch {}
     this._loop();
   }
 
@@ -505,9 +508,10 @@ export class PadGame {
     this.complete = complete;
     this.state = 'over';
     if (typeof requestAnimationFrame === 'undefined') return this.onEnd(this.result());
-    if (complete) this.confettiAt = now + FLY + FLIP;
+    // 🎉 끝 축하 (2026-11-29 사용자 '마지막에 환호 소리 + 위에서 많이 떨어지게·코인도'): 다 채웠을 때 + 영상이 시간 다 돼 끝날 때
+    if (complete || this.reel) this.confettiAt = now + (complete ? FLY + FLIP : 120);
     // 마지막 주사위가 굴러 내려앉고 주사위 꽃가루가 쏟아지는 게 보이게 조금 뒤에
-    let wait = complete ? 1300 : 500;
+    let wait = complete ? 1700 : this.reel ? 1300 : 500;
     const e = this.reel && this.reel.end;
     if (e && (e.big || e.sub)) {
       this.endCardAt = now + wait - 200; // 🎬 끝 문구 화면 3.8초
@@ -521,7 +525,7 @@ export class PadGame {
 
   // ---------- 조각 (불꽃·먼지·글자·작은 주사위) ----------
   _part(o) {
-    if (this.parts.length < 260) this.parts.push({ born: this.lastNow || nowMs(), life: 500, vx: 0, vy: 0, g: 0, ...o });
+    if (this.parts.length < 480) this.parts.push({ born: this.lastNow || nowMs(), life: 500, vx: 0, vy: 0, g: 0, ...o });
   }
 
   _sparks(x, y, color, n, speed, opt = {}) {
@@ -593,6 +597,32 @@ export class PadGame {
         g.strokeText(p.text, 0, 0);
         g.fillStyle = p.color;
         g.fillText(p.text, 0, 0);
+        g.restore();
+      } else if (p.kind === 'coin') {
+        // 🪙 빙글빙글 도는 금화 (옆에서 보면 얇아짐)
+        g.globalAlpha = k < 0.85 ? 1 : 1 - (k - 0.85) / 0.15;
+        const r = p.size;
+        const sx = Math.abs(Math.cos(p.rot)) * 0.9 + 0.1;
+        g.save();
+        g.translate(p.x, p.y);
+        g.scale(sx, 1);
+        g.fillStyle = '#b86e00';
+        g.beginPath();
+        g.arc(0, r * 0.14, r, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffcb3a';
+        g.beginPath();
+        g.arc(0, 0, r, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#fff0a0';
+        g.lineWidth = r * 0.16;
+        g.beginPath();
+        g.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.75)';
+        g.beginPath();
+        g.arc(-r * 0.36, -r * 0.38, r * 0.2, 0, Math.PI * 2);
+        g.fill();
         g.restore();
       } else if (p.kind === 'cube') {
         g.globalAlpha = k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2;
@@ -887,7 +917,8 @@ export class PadGame {
     this.scroll += (want - this.scroll) * (1 - Math.pow(0.75, dt / 16.7));
     if (Math.abs(want - this.scroll) < 0.002) this.scroll = want;
     this._updateParts(dt);
-    if (this.confettiAt && now >= this.confettiAt && !this.confettiDone) this._confetti();
+    if (this.confettiAt && now >= this.confettiAt && !this.confettiDone) this._confetti(now);
+    if (this.rainUntil && now < this.rainUntil) this._rain(dt);
     this._drawGrid(now);
     this._drawParts(now, false);
     this._drawOrbs(now);
@@ -1274,29 +1305,67 @@ export class PadGame {
     return dt;
   }
 
-  /** 다 끝나면 위에서 작은 주사위가 쏟아짐 */
-  _confetti() {
-    this.confettiDone = true;
+  /** 위에서 작은 주사위 하나·금화 하나 떨어뜨림 */
+  _dropCube(spread = 0.12) {
     const { W, H } = this;
-    for (let i = 0; i < 34; i++) {
-      const p = PADS[i % 3];
-      this._part({
-        kind: 'cube',
-        front: true,
-        x: W * (0.1 + Math.random() * 0.8),
-        y: -10 - Math.random() * H * 0.12,
-        vx: (Math.random() - 0.5) * 160,
-        vy: 260 + Math.random() * 260,
-        g: 900,
-        rot: Math.random() * 6,
-        spin: (Math.random() - 0.5) * 12,
-        size: 14 + Math.random() * 12,
-        color: p.color,
-        deep: p.deep,
-        pips: p.shape,
-        life: 1300,
-      });
+    const p = PADS[Math.floor(Math.random() * 3)];
+    this._part({
+      kind: 'cube',
+      front: true,
+      x: W * (0.04 + Math.random() * 0.92),
+      y: -16 - Math.random() * H * spread,
+      vx: (Math.random() - 0.5) * 160,
+      vy: 220 + Math.random() * 280,
+      g: 900,
+      rot: Math.random() * 6,
+      spin: (Math.random() - 0.5) * 12,
+      size: 14 + Math.random() * 13,
+      color: p.color,
+      deep: p.deep,
+      pips: p.shape,
+      life: 1700,
+    });
+  }
+  _dropCoin(spread = 0.12) {
+    const { W, H } = this;
+    this._part({
+      kind: 'coin',
+      front: true,
+      x: W * (0.03 + Math.random() * 0.94),
+      y: -14 - Math.random() * H * spread,
+      vx: (Math.random() - 0.5) * 120,
+      vy: 200 + Math.random() * 300,
+      g: 1000,
+      rot: Math.random() * 6,
+      spin: 8 + Math.random() * 10,
+      size: 7 + Math.random() * 6,
+      life: 1800,
+    });
+  }
+
+  /** 쏟아지는 동안: 화면 위에서 주사위·금화가 계속 (1초에 주사위 40개·금화 90개쯤) */
+  _rain(dt) {
+    this._rainAcc = (this._rainAcc || 0) + dt / 1000;
+    while (this._rainAcc > 0) {
+      this._rainAcc -= 1 / 130;
+      if (Math.random() < 0.3) this._dropCube(0.02);
+      else this._dropCoin(0.02);
     }
+  }
+
+  /** 다 끝나면: 환호 + 위에서 주사위·금화가 와르르 (1.6초 동안 계속 떨어짐) */
+  _confetti(now = this.lastNow) {
+    this.confettiDone = true;
+    const { W } = this;
+    for (let i = 0; i < 36; i++) this._dropCube(0.25);
+    for (let i = 0; i < 50; i++) this._dropCoin(0.3);
+    this.rainUntil = now + 1600;
+    if (!this.mute) {
+      try {
+        this.audio.sfxFile('cheer', 0.9);
+      } catch {}
+    }
+    if (this.complete === false) return; // 영상이 시간 다 돼 끝난 거면 글자는 끝 문구 화면이
     if (!this.miss) this._part({ kind: 'text', front: true, x: W / 2, y: this.gridTop + this.gridH * 0.45, text: 'PERFECT!', size: Math.min(46, W * 0.11), color: '#ffe27a', life: 1100, rise: 10 });
     else this._part({ kind: 'text', front: true, x: W / 2, y: this.gridTop + this.gridH * 0.45, text: 'CLEAR!', size: Math.min(46, W * 0.11), color: '#ffffff', life: 1100, rise: 10 });
   }
