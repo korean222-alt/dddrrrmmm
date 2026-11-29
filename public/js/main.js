@@ -4724,7 +4724,8 @@ const isTileStudio = () => state.studio.game === 'tile';
 /** 🎲 쿵짝 패드로 영상 찍기 (2026-11-29 사용자 '이것도 릴스 올리게, 영상 찍기·썸네일까지') — 운영자(/?pad=okay) 기기만 */
 const isPadStudio = () => state.studio.game === 'pad' && padOn();
 const PAD_LENS = [20, 30, 45, 0];
-const PAD_SPEEDS = [1, 1.5, 2];
+/** 🥁 영상 박자: s = 일정하게(한 박에 한 번, BPM) · m = 멜로디 리듬대로(곡 빠르기 ×) — 2026-11-29 사용자 '보는 사람들이 박자 맞춰 같이 누르게' */
+const PAD_BEATS = ['s120', 's150', 's180', 's200', 'm1', 'm1.5', 'm2'];
 /** 영상 찍기에서 고른 패드 판: 'st:N'(딱! 스테이지) / 'song:ID'(노래 · 보통) */
 function studioPadPick() {
   const v = String(state.studio.padSel || 'st:0');
@@ -4821,8 +4822,8 @@ function renderStudioLevels() {
     const sel = String(st.padSel || 'st:0');
     if (!PAD_LENS.includes(st.padLen)) st.padLen = 30;
     $('#pad-len').value = String(st.padLen);
-    if (!PAD_SPEEDS.includes(st.padSpeed)) st.padSpeed = 1.5;
-    $('#pad-speed').value = String(st.padSpeed);
+    if (!PAD_BEATS.includes(st.padBeat)) st.padBeat = 's150';
+    $('#pad-speed').value = st.padBeat;
     $('#studio-levels').innerHTML =
       PAD_STAGES.map((sg, n) => `<button class="chip-hot" data-studio-pad="st:${n}" aria-pressed="${sel === 'st:' + n}">🎯 ${n + 1}. ${escapeHtml(getLevel(sg.song).name)} · ${escapeHtml(padStageSub(sg).split(' · ')[0])}</button>`).join('') +
       PAD_SONGS.map((id) => `<button data-studio-pad="song:${id}" aria-pressed="${sel === 'song:' + id}">🎵 ${escapeHtml(getLevel(id).name)} · 보통</button>`).join('');
@@ -5505,9 +5506,9 @@ async function studioStart() {
   st.tileLaps = Number($('#tile-laps').value || st.tileLaps || 1);
   st.padLen = Number($('#pad-len').value);
   if (!PAD_LENS.includes(st.padLen)) st.padLen = 30;
-  st.padSpeed = Number($('#pad-speed').value);
-  if (!PAD_SPEEDS.includes(st.padSpeed)) st.padSpeed = 1.5;
-  save('studio', { level: st.level, mode: st.mode, top: st.top, bottom: st.bottom, file: st.file, skin: st.skin, format: st.format || 'play', quizBars: st.quizBars, failSec: st.failSec, game: st.game || 'drum', tileSong: st.tileSong, tileLaps: st.tileLaps, endText: st.endText, endSub: st.endSub, padSel: st.padSel, padLen: st.padLen, padSpeed: st.padSpeed });
+  st.padBeat = $('#pad-speed').value;
+  if (!PAD_BEATS.includes(st.padBeat)) st.padBeat = 's150';
+  save('studio', { level: st.level, mode: st.mode, top: st.top, bottom: st.bottom, file: st.file, skin: st.skin, format: st.format || 'play', quizBars: st.quizBars, failSec: st.failSec, game: st.game || 'drum', tileSong: st.tileSong, tileLaps: st.tileLaps, endText: st.endText, endSub: st.endSub, padSel: st.padSel, padLen: st.padLen, padBeat: st.padBeat });
   if (isPadStudio()) return studioPadStart();
   if (isTileStudio()) return studioTileStart();
   const playId = studioPlayId();
@@ -5734,8 +5735,12 @@ async function studioPadStart() {
   padStageSize();
   audio.ensure();
   await Promise.race([audio.loadPiano(), new Promise((r) => setTimeout(r, 3000))]);
-  const speed = st.mode === 'auto' ? st.padSpeed || 1.5 : 1;
-  const label = `🎲 ${pk.level.name} · ${Math.round(pk.level.bpm * speed)} BPM`;
+  const auto = st.mode === 'auto';
+  const bt = String(st.padBeat || 's150');
+  const steady = auto && bt[0] === 's';
+  const speed = auto && bt[0] === 'm' ? Number(bt.slice(1)) || 1 : 1;
+  const bpm = steady ? Number(bt.slice(1)) : Math.round(pk.level.bpm * speed);
+  const label = `🎲 ${pk.level.name} · ${bpm} BPM`;
   await fontsReady(`${st.top}${st.bottom}${label}${st.endText || ''}${st.endSub || ''}주사위개완성초클리어실수딱!PERFECTCLEAR0123456789/`);
   if (!st.active) return;
   padStageSize();
@@ -5747,6 +5752,8 @@ async function studioPadStart() {
     auto: st.mode === 'auto',
     maxSec: st.padLen || 0,
     speed,
+    beat: steady ? 60 / bpm : 0,
+    countIn: steady ? 3 : 0,
     reel: { top: st.top, bottom: st.bottom, label, end: st.endText || st.endSub ? { big: st.endText, sub: st.endSub } : null },
     onEnd: (r) => studioPadFinish(r),
   });

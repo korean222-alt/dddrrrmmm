@@ -132,3 +132,21 @@ test('🎵 주사위가 멜로디 멈춤(긴 음·쉼)을 걸치지 않음 — �
   PAD_STAGES.forEach((sg, n) => check(padStageChart(getLevel(sg.song), n).cells, `스테이지 ${n + 1}`));
   for (const id of PAD_SONGS) for (const d of PAD_DIFFS) check(padChart(getLevel(id), d.id).cells, `${id} ${d.id}`);
 });
+
+test('🥁 일정한 박자 자동 연주: 3·2·1 뒤 첫 탭, 그 뒤 탭 간격이 늘 한 박 (멜로디 리듬과 상관없이)', () => {
+  const lv = getLevel(PAD_STAGES[0].song);
+  const chart = padStageChart(lv, 0);
+  const beat = 60 / 150;
+  const g = new PadGame({ audio: {}, canvas: { getContext: () => ({}) }, level: lv, chart, auto: true, mute: true, beat, countIn: 3, maxSec: 10, onEnd: (r) => (g.res = r) });
+  const times = [];
+  const tap = g.tap.bind(g);
+  g.tap = (pad, at) => (times.push(at), tap(pad, at));
+  g.state = 'playing';
+  g.autoAt = 0;
+  for (let t = 0; t < 30000 && !g.res; t += 16) g._autoStep(t);
+  assert.ok(g.res);
+  assert.equal(g.res.miss, 0);
+  assert.ok(Math.abs(times[0] - 3 * beat * 1000) < 1e-6, `첫 탭 ${times[0]}`);
+  for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - beat * 1000) < 1e-6, `${i}번째 간격`);
+  assert.ok(times.length >= 24 && times.length <= 27, `10초 · 150 BPM = 25번쯤 (${times.length})`);
+});

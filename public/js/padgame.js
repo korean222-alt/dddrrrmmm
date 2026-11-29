@@ -241,7 +241,7 @@ export class PadGame {
    * @param {{ audio, canvas, level, diff, chart?, onEnd, auto?, reel?, maxSec?, mute?, dpr? }} o
    *   auto = 저절로 침(멜로디 박자대로) · reel = 🎬 영상 찍기 {top, bottom, label, end:{big, sub}} · maxSec = 이만큼 치면 끝
    */
-  constructor({ audio, canvas, level, diff, chart, onEnd, auto = false, reel = null, maxSec = 0, mute = false, dpr = 0, focusRow = 1, speed = 1 }) {
+  constructor({ audio, canvas, level, diff, chart, onEnd, auto = false, reel = null, maxSec = 0, mute = false, dpr = 0, focusRow = 1, speed = 1, beat = 0, countIn = 0 }) {
     this.audio = audio;
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
@@ -253,6 +253,11 @@ export class PadGame {
     this.mute = mute;
     this.optDpr = dpr;
     this.speed = speed || 1; // 🎬 자동 연주 빠르기 (곡 빠르기 × speed)
+    // 🥁 일정한 박자 (2026-11-29 사용자 '릴스 보는 사람들이 같이 누르는 척 박자를 맞춰야 하는데 막 치니까…')
+    //   beat = 한 번 누르는 간격(초) — 멜로디 리듬 대신 메트로놈처럼 똑같이. countIn = 시작 전 「3·2·1」 박 수
+    this.beat = beat || 0;
+    this.countIn = this.beat ? countIn : 0;
+    this._countShown = -1;
     this.focusRow = focusRow; // 지금 줄이 위에서 몇 번째 칸에 오게 (썸네일은 더 아래로)
     this.fingerAt = [-1e9, -1e9, -1e9];
     const ch = chart || padChart(level, diff);
@@ -313,12 +318,13 @@ export class PadGame {
     const first = this.cells[0] && this.cells[0].notes[0];
     if (!first || this.state !== 'playing') return;
     const t0 = this._noteT(first);
+    const go = this.autoAt + this.countIn * this.beat * 1000; // 첫 탭 시각
     for (let guard = 0; guard < 64 && this.state === 'playing'; guard++) {
       const c = this.cells[this.idx];
       if (!c) break;
-      const at = this.autoAt + (this._noteT(c.notes[c.got]) - t0) * 1000;
+      const at = this.beat ? go + this.taps * this.beat * 1000 : this.autoAt + (this._noteT(c.notes[c.got]) - t0) * 1000;
       if (at > now) break;
-      if (this.maxSec && c.got === 0 && at - this.autoAt > this.maxSec * 1000) {
+      if (this.maxSec && c.got === 0 && at - go > this.maxSec * 1000) {
         this._finish(now, false);
         break;
       }
@@ -476,7 +482,7 @@ export class PadGame {
       a.playLane(PADS[pad].lane, t);
       if (!c) return;
       const song = this.level.song;
-      const dur = Math.min(1.2, Math.max(0.22, (c.len * 60) / (this.level.bpm * this.speed) / 4));
+      const dur = this.beat ? Math.min(0.9, Math.max(0.2, this.beat * 0.95)) : Math.min(1.2, Math.max(0.22, (c.len * 60) / (this.level.bpm * this.speed) / 4));
       if (a.piano) a.pianoNote(t, c.midi, dur, 0.9, a.sfxBus);
       else a.lead(t, c.midi, dur, a.sfxBus);
       for (const h of pianoHarmony(song, c.bar, c.step, c.midi, c.len >= 4)) a.pianoOr('lead', t, h, dur, a.sfxBus, 0.45);
@@ -935,6 +941,7 @@ export class PadGame {
       g.fillRect(0, 0, W, H);
     }
     const endCard = this.endCardAt && now >= this.endCardAt;
+    if (this.countIn && this.auto && this.state === 'playing') this._drawCountIn(now);
     if (this.reel) this._drawReel(now, endCard);
     if (endCard) this._drawReelEnd(now);
   }
@@ -1474,6 +1481,39 @@ export class PadGame {
     line(r.top, this.topPad * 0.36, top, '#ffffff', 1);
     if (r.label) line(r.label, this.topPad * 0.36 + top * 1.05, Math.min(15, W * 0.035), '#FFD84A', clamp((6 - age) / 0.6, 0.75, 1));
     if (!endCard) line(r.bottom, H * 0.972, Math.min(20, W * 0.047), '#ffffff', 0.92);
+  }
+
+  /** 🥁 시작 전 「3 · 2 · 1」 — 한 박마다 하나씩 + 똑딱 소리, 다음 박에 첫 탭 (보는 사람이 첫 박을 맞추게) */
+  _drawCountIn(now) {
+    if (!this.autoAt) return;
+    const ms = this.beat * 1000;
+    const k = Math.floor((now - this.autoAt) / ms);
+    if (k < 0 || k >= this.countIn) return;
+    if (k !== this._countShown) {
+      this._countShown = k;
+      try {
+        if (!this.mute) this.audio.playLane(HAT, this.audio.ctx.currentTime);
+      } catch {}
+    }
+    const { g, W } = this;
+    const txt = String(this.countIn - k); // 3 · 2 · 1 → 다음 박에 첫 탭
+    const ph = ((now - this.autoAt) % ms) / ms;
+    const pop = 1.25 - 0.25 * ease(Math.min(1, ph * 3));
+    const px = Math.min(110, W * 0.26);
+    g.save();
+    g.globalAlpha = 1 - Math.max(0, ph - 0.7) / 0.3 * 0.6;
+    g.translate(W / 2, this.gridTop + this.gridH * 0.42);
+    g.scale(pop, pop);
+    g.font = font(px);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = px * 0.16;
+    g.strokeStyle = 'rgba(16,12,46,0.92)';
+    g.strokeText(txt, 0, 0);
+    g.fillStyle = k === this.countIn - 1 ? '#FFD84A' : '#FFFFFF';
+    g.fillText(txt, 0, 0);
+    g.restore();
   }
 
   /** 끝 문구: 결과 한 줄 → 큰 문구 톡 → 주황 버튼 (타일 영상과 같은 모양) */
