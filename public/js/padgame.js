@@ -8,7 +8,7 @@
 //           쉬움 = 4마디 첫 음·멜로디 꼭대기 음만 다른 것 · 보통 = + 바닥 음 · 어려움 = + 홀수 마디 첫 음, 앞 칸 색 없음(눈 개수만)
 //   기록 = 걸린 시간 + 실수(별: 실수 0 = 3개, 3 이하 = 2개, 10 이하 = 1개). 폰에만(padBest), 랭킹·코인·서버 요청 없음
 
-import { KICK, SNARE, HAT, parseMelody, pianoHarmony, pianoLeftHand } from './charts.js';
+import { KICK, SNARE, HAT, parseMelody, pianoHarmony, pianoLeftHand, getLevel } from './charts.js';
 
 export const PADS = [
   { id: 0, name: '쿵', lane: KICK, color: '#ff8a3d', deep: '#d4561a', shape: 1 },
@@ -174,11 +174,60 @@ export function padStars(miss) {
 export function padGrade(miss) {
   return miss === 0 ? 'S' : miss <= 2 ? 'A' : miss <= 5 ? 'B' : miss <= 10 ? 'C' : 'D';
 }
-/** 기록 비교: 별 많은 쪽, 같으면 빠른 쪽 */
+/**
+ * 🏆 랭킹 기록 (2026-11-29 사용자 '시즌 2처럼 랭킹, 시간·헛침 다 고려해서 1등') —
+ *   기록 = 걸린 시간 + 헛침(틀린 패드) 1번당 PAD_MISS_SEC 초 · 짧을수록 위 · 같으면 먼저 낸 사람이 위(서버 at ASC)
+ *   서버 점수 칸은 '클수록 위'라 score = PAD_SCORE_BASE − 기록(ms). 총합 판은 score 합 → 깬 스테이지 많은 순, 같으면 기록 합 짧은 순
+ */
+export const PAD_MISS_SEC = 2;
+export const PAD_SCORE_BASE = 10_000_000; // ms (= 10000초)
+export const PAD_SLOT0 = 4000; // 랭킹 칸: 스테이지 n(0부터) = 4001 + n (타일은 3000번대)
+export const PAD_SLOT_MAX = 4099;
+export const PAD_MIN_TAP_MS = 60; // 사람 손으로 1초에 16번 넘게는 못 침 (서버 검사)
+export const padRecMs = (timeMs, miss) => Math.max(0, Math.round(timeMs)) + Math.max(0, Math.round(miss)) * PAD_MISS_SEC * 1000;
+export const padScoreOf = (recMs) => Math.max(1, PAD_SCORE_BASE - recMs);
+export const padRecOfScore = (score) => Math.max(0, PAD_SCORE_BASE - Number(score || 0));
+export const padSlot = (n) => PAD_SLOT0 + 1 + Number(n);
+export const isPadSlot = (slot) => slot > PAD_SLOT0 && slot <= PAD_SLOT_MAX;
+export const padKey = (n) => 'p' + (Number(n) + 1);
+/** 'p3' → { n: 2, key, slot, stage, level } (딱! 스테이지만 랭킹) */
+export function padStage(id) {
+  const m = /^p(\d{1,2})$/.exec(String(id || ''));
+  if (!m) return null;
+  const n = Number(m[1]) - 1;
+  const stage = PAD_STAGES[n];
+  const level = stage && getLevel(stage.song);
+  if (!level) return null;
+  return { n, key: padKey(n), slot: padSlot(n), stage, level };
+}
+/** 기록(ms) → '23.45초' */
+export const padRecText = (ms) => `${(Math.max(0, ms) / 1000).toFixed(2)}초`;
+/** 기록 비교 (폰 내 기록): 기록이 짧은 쪽 */
 export function padBetter(a, b) {
   if (!b || !Number.isFinite(b.time)) return true;
-  if (a.stars !== b.stars) return a.stars > b.stars;
-  return a.time < b.time;
+  const ra = padRecMs(a.timeMs ?? a.time * 1000, a.miss || 0);
+  const rb = padRecMs(b.timeMs ?? b.time * 1000, b.miss || 0);
+  return ra < rb;
+}
+/**
+ * 🛡 서버 검사: 판 토큰 뒤 실제로 흐른 시간 안에서, 그 스테이지 주사위를 다 채운 판인지
+ *   body = { timeMs, miss, taps, maxCombo } → { ok, score, rec } | { ok: false, error }
+ */
+export function checkPadRun(n, body, elapsedSec) {
+  const st = padStage(padKey(n));
+  if (!st) return { ok: false, error: 'bad_level' };
+  const chart = padStageChart(st.level, n);
+  const timeMs = Number(body && body.timeMs);
+  const miss = Number(body && body.miss);
+  const taps = Number(body && body.taps);
+  if (!Number.isInteger(miss) || miss < 0 || miss > 9999) return { ok: false, error: 'bad_miss' };
+  if (taps !== chart.taps) return { ok: false, error: 'not_done' };
+  if (!Number.isFinite(timeMs) || timeMs < chart.taps * PAD_MIN_TAP_MS) return { ok: false, error: 'too_fast' };
+  if (timeMs > (elapsedSec + 3) * 1000) return { ok: false, error: 'bad_time' };
+  const maxCombo = Math.max(0, Math.min(chart.taps, Math.round(Number(body.maxCombo) || 0)));
+  if (miss === 0 && maxCombo && maxCombo !== chart.taps) return { ok: false, error: 'bad_combo' };
+  const rec = padRecMs(timeMs, miss);
+  return { ok: true, score: padScoreOf(rec), rec, miss, maxCombo, timeMs: Math.round(timeMs) };
 }
 
 /** 주사위 눈 자리 (가운데 기준, 면 반지름 1) — 쿵 1개 · 짝 2개 · 챙 3개 */
@@ -500,8 +549,11 @@ export class PadGame {
 
   result() {
     const time = Math.round(this.elapsed(this.endAt) * 10) / 10;
+    const timeMs = Math.round(this.elapsed(this.endAt) * 1000);
     return {
       time,
+      timeMs,
+      rec: padRecMs(timeMs, this.miss),
       cells: this.cells.length,
       taps: this.taps,
       miss: this.miss,
@@ -852,9 +904,9 @@ export class PadGame {
     const { W, H } = this;
     this.bg = this._sprite('bg', W, H, (g) => {
       const base = g.createRadialGradient(W / 2, H * 0.36, 0, W / 2, H * 0.45, H * 0.85);
-      base.addColorStop(0, '#2c3478');
-      base.addColorStop(0.5, '#1b2052');
-      base.addColorStop(1, '#0c0f2c');
+      base.addColorStop(0, '#1d8a5a');
+      base.addColorStop(0.5, '#0f5a3a');
+      base.addColorStop(1, '#05281a');
       g.fillStyle = base;
       g.fillRect(0, 0, W, H);
       // 펠트 결 (작은 점)
@@ -879,8 +931,8 @@ export class PadGame {
       rr(g, tx - 3, ty - 3, tw + 6, th + 7, 25);
       g.fill();
       const tg = g.createLinearGradient(0, ty, 0, ty + th);
-      tg.addColorStop(0, '#0d1131');
-      tg.addColorStop(1, '#161b45');
+      tg.addColorStop(0, '#06301e');
+      tg.addColorStop(1, '#0b432a');
       g.fillStyle = tg;
       rr(g, tx, ty, tw, th, 22);
       g.fill();
@@ -1010,8 +1062,8 @@ export class PadGame {
     const y0 = this.gridTop + this.gridH - this.rowH * 0.55;
     const y1 = this.gridTop + this.gridH + 4;
     const lg = g.createLinearGradient(0, y0, 0, y1);
-    lg.addColorStop(0, 'rgba(22,27,69,0)');
-    lg.addColorStop(1, 'rgba(22,27,69,0.96)');
+    lg.addColorStop(0, 'rgba(11,67,42,0)');
+    lg.addColorStop(1, 'rgba(11,67,42,0.96)');
     g.fillStyle = lg;
     g.fillRect(this.gridX - 10, y0, this.gridW + 20, y1 - y0);
     // 줄 하나 다 채우면 빛이 왼쪽→오른쪽으로 쓸고 지나감

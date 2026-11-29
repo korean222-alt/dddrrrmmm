@@ -10,7 +10,7 @@ import {
 } from './charts.js';
 import { todayMission, missionDone, streakView, markDone } from './daily.js';
 import { PianoPreview, P2_SONGS } from './piano2.js';
-import { PadGame, PAD_SONGS, PAD_DIFFS, PAD_STAGES, PADS, padChart, padStageChart, padBetter } from './padgame.js';
+import { PadGame, PAD_SONGS, PAD_DIFFS, PAD_STAGES, PADS, padChart, padStageChart, padBetter, padKey, padRecMs, padRecText, padRecOfScore, PAD_MISS_SEC, PAD_SCORE_BASE } from './padgame.js';
 import { DECO_THEMES, NOTE_FREE, SHOP_ITEMS, RARITY, RARITY_NAME, priceOf, gemPriceOf, legacyRefund, LIMITED, onSale } from './shop.js';
 import { startShopPreview, startTileShopPreview, stopShopPreview, drawKitCloseup } from './shoppreview.js';
 import { separateVocals, resample } from './vocalsep.js';
@@ -6704,7 +6704,7 @@ const P2_POLL = 'piano2';
 // ---------------- 🥁 쿵짝 패드 미리보기 (2026-11-28, 운영자만 /?pad=okay) ----------------
 //   위 주사위 칸을 순서대로 읽고 같은 눈 패드(쿵·짝·챙)를 누를 때마다 한 칸 채움(박자 판정 없음, 누를 때마다 멜로디 다음 음).
 //   기록 = 시간·실수, 폰에만(padBest), 서버·랭킹·코인 없음
-const pad = { song: Number(load('padSong', PAD_SONGS[0])) || PAD_SONGS[0], diff: load('padDiff', 'normal') || 'normal', tab: load('padTab', 'stage') === 'song' ? 'song' : 'stage', stage: Number(load('padStage', 0)) || 0, game: null };
+const pad = { song: Number(load('padSong', PAD_SONGS[0])) || PAD_SONGS[0], diff: load('padDiff', 'normal') || 'normal', tab: load('padTab', 'stage') === 'song' ? 'song' : 'stage', stage: Number(load('padStage', 0)) || 0, game: null, run: null, last: null, from: 'screen-home2' };
 /** 🎯 딱! 스테이지 한 줄 설명: 「짝 쭉 → 쿵 딱!」 */
 function padStageSub(sg) {
   const nm = (i) => PADS[i].name;
@@ -6712,28 +6712,35 @@ function padStageSub(sg) {
   const hit = typeof sg.hit === 'number' ? nm(sg.hit) : sg.hit === 'next' ? '다음 것' : '다른 것';
   return `${mains} 쭉 → ${hit} 딱! · ${sg.at === 'end' ? `${sg.every}개째마다` : `${sg.every}개 안에 하나`}`;
 }
-/** 지금 고른 판: { level, chart, key, name } (o.stage·o.song 으로 다른 판도) */
+/** 지금 고른 판: { level, chart, key, name, rank: 랭킹 칸 'p3' | null } (o.stage·o.song 으로 다른 판도) */
 function padPick(o = {}) {
   const tab = o.tab || pad.tab;
   if (tab === 'stage') {
     const n = Math.max(0, Math.min(PAD_STAGES.length - 1, o.stage ?? pad.stage));
     const lv = getLevel(PAD_STAGES[n].song);
-    return { level: lv, chart: padStageChart(lv, n), key: `st:${n}`, name: `🎯 ${n + 1}단계 · ${lv.name}` };
+    return { level: lv, chart: padStageChart(lv, n), key: `st:${n}`, name: `스테이지 ${n + 1} · ${lv.name}`, rank: padKey(n), n };
   }
   const id = o.song ?? pad.song;
   const diff = o.diff || pad.diff;
   const lv = getLevel(id);
-  return { level: lv, chart: padChart(lv, diff), key: `${id}:${diff}`, name: `${lv.name} · ${(PAD_DIFFS.find((d) => d.id === diff) || {}).name || ''}` };
+  return { level: lv, chart: padChart(lv, diff), key: `${id}:${diff}`, name: `연습 · ${lv.name} · ${(PAD_DIFFS.find((d) => d.id === diff) || {}).name || ''}`, rank: null };
 }
 function padOn() {
   return !!load('padPreview', false);
 }
 function refreshPadBtn() {
-  const b = $('#h2-pad');
+  const b = $('#mb-mini');
   if (b) b.hidden = !padOn();
 }
+/** 작은 주사위 그림 (눈 n개, 색 c = 0 쿵·1 짝·2 챙, null = 상아색) */
+const padDieHtml = (n, c = null, cls = '') => `<i class="pd pd${n} ${c == null ? 'ivory' : 'c' + c} ${cls}">${'<u></u>'.repeat(n)}</i>`;
+/** 폰에 남긴 내 기록 → 기록(ms) */
+const padRecLocal = (b) => (b && Number.isFinite(b.time) ? (Number.isFinite(b.rec) ? b.rec : padRecMs(b.timeMs ?? b.time * 1000, b.miss || 0)) : null);
 function openPad() {
   stopPad();
+  closeModal('modal-modes');
+  const act = $$('.screen.active')[0];
+  if (act && !['screen-pad', 'screen-padplay', 'screen-padrank'].includes(act.id)) pad.from = act.id;
   renderPad();
   show('screen-pad');
 }
@@ -6743,28 +6750,38 @@ function renderPad() {
   const bests = load('padBest', {}) || {};
   $$('#pad-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === pad.tab)));
   $('#pad-diffs').hidden = pad.tab === 'stage';
+  const mainOf = (sg) => (Array.isArray(sg.main) ? sg.main[0] : sg.main);
   if (pad.tab === 'stage') {
     $('#pad-songs').innerHTML = PAD_STAGES.map((sg, n) => {
       const lv = getLevel(sg.song);
       const b = bests[`st:${n}`];
-      const rec = b && Number.isFinite(b.time) ? ` · ★${b.stars} ${b.time.toFixed(1)}초` : '';
-      return `<button type="button" data-action="pad-stage" data-id="${n}" class="${n === pad.stage ? 'on' : ''}"><b>${n + 1}. ${escapeHtml(lv.name)}</b><small>${escapeHtml(padStageSub(sg) + rec)}</small></button>`;
+      const rec = padRecLocal(b);
+      const m = mainOf(sg);
+      return `<button type="button" class="pd-card ${n === pad.stage ? 'on' : ''}" data-action="pad-stage" data-id="${n}">
+        <span class="pd-num">${n + 1}</span>${padDieHtml(PADS[m].shape, m, 'pd-main')}
+        <b>${escapeHtml(lv.name)}</b><small>${escapeHtml(padStageSub(sg).split(' · ')[0])}</small>
+        <em class="pd-best ${rec == null ? 'none' : ''}">${rec == null ? '기록 없음' : `${padRecText(rec)}${b.miss ? ` · 헛침 ${b.miss}` : ''}`}</em></button>`;
     }).join('');
-    $('#pad-diff-hint').textContent = '같은 주사위가 쭉 이어지다 중간에 하나 딱! 나와요';
+    $('#pad-diff-hint').textContent = '같은 주사위가 쭉 이어지다 하나 딱! · 다 채우면 기록이 랭킹에 올라가요';
+    $('#pad-go-sub').textContent = `스테이지 ${pad.stage + 1} · ${getLevel(PAD_STAGES[pad.stage].song).name}`;
     return;
   }
-  $('#pad-songs').innerHTML = PAD_SONGS.map((id) => {
+  $('#pad-songs').innerHTML = PAD_SONGS.map((id, i) => {
     const lv = getLevel(id);
     const b = bests[`${id}:${pad.diff}`];
-    const sub = b && Number.isFinite(b.time) ? `★${b.stars} · ${b.time.toFixed(1)}초` : '아직 기록 없음';
-    return `<button type="button" data-action="pad-song" data-id="${id}" class="${id === pad.song ? 'on' : ''}"><b>${escapeHtml(lv.name)}</b><small>${escapeHtml(sub)}</small></button>`;
+    const rec = padRecLocal(b);
+    return `<button type="button" class="pd-card ${id === pad.song ? 'on' : ''}" data-action="pad-song" data-id="${id}">
+      <span class="pd-num">♪</span>${padDieHtml((i % 3) + 1, i % 3, 'pd-main')}
+      <b>${escapeHtml(lv.name)}</b><small>${escapeHtml(lv.composer || '')}</small>
+      <em class="pd-best ${rec == null ? 'none' : ''}">${rec == null ? '기록 없음' : padRecText(rec)}</em></button>`;
   }).join('');
   $('#pad-diffs').innerHTML = PAD_DIFFS.map((d) => {
     const cells = padChart(getLevel(pad.song), d.id).cells;
     const odd = Math.round((cells.filter((c) => c.odd).length / cells.length) * 100);
     return `<button type="button" data-action="pad-diff" data-id="${d.id}" class="${d.id === pad.diff ? 'on' : ''}">${d.name}<small>바뀜 ${odd}%</small></button>`;
   }).join('');
-  $('#pad-diff-hint').textContent = pad.diff === 'hard' ? '어려움은 다른 주사위가 더 자주 나와요' : '';
+  $('#pad-diff-hint').textContent = '연습은 랭킹에 안 올라가요';
+  $('#pad-go-sub').textContent = `연습 · ${getLevel(pad.song).name}`;
 }
 function padStageSize() {
   const st = $('#pad-stage');
@@ -6790,17 +6807,21 @@ async function padPlay() {
   padLayers(null);
   audio.ensure();
   await audio.unlock();
-  const orch = audio.orchOn ? audio.loadOrch() : Promise.resolve();
-  await Promise.race([Promise.all([audio.loadPiano(), orch]), new Promise((r) => setTimeout(r, 3000))]);
-  if (!$('#screen-padplay').classList.contains('active')) return;
-  padStageSize();
   const pk = padPick();
+  const gen = (pad.gen = (pad.gen || 0) + 1);
+  // 🏆 랭킹전이면 판 토큰 (랭킹에 올릴 수 있는 사람만 — 요청 아끼기)
+  pad.run = null;
+  const runP = pk.rank && state.api && state.api.mode === 'server' && isConfirmed() && !rankLocked() ? state.api.startRun(pk.rank).then((x) => x && x.runToken && gen === pad.gen && (pad.run = { key: pk.rank, tok: x.runToken })).catch(() => {}) : Promise.resolve();
+  const orch = audio.orchOn ? audio.loadOrch() : Promise.resolve();
+  await Promise.race([Promise.all([audio.loadPiano(), orch, runP]), new Promise((r) => setTimeout(r, 3000))]);
+  if (!$('#screen-padplay').classList.contains('active') || gen !== pad.gen) return;
+  padStageSize();
   const g = new PadGame({
     audio,
     canvas: $('#pad-canvas'),
     level: pk.level,
     chart: pk.chart,
-    onEnd: (r) => padEnd(r),
+    onEnd: (r) => padEnd(r, pk),
   });
   pad.game = g;
   g.start();
@@ -6809,39 +6830,128 @@ function stopPad() {
   if (pad.game) pad.game.stop();
   pad.game = null;
 }
-function padEnd(r) {
+function padEnd(r, pk = padPick()) {
   pad.game = null;
+  pad.last = r;
   const bests = load('padBest', {}) || {};
-  const pk = padPick();
   const key = pk.key;
   const isNew = padBetter(r, bests[key]);
   if (isNew) {
-    bests[key] = { time: r.time, miss: r.miss, stars: r.stars, at: Date.now() };
+    bests[key] = { time: r.time, timeMs: r.timeMs, rec: r.rec, miss: r.miss, stars: r.stars, at: Date.now() };
     save('padBest', bests);
   }
   $('#pad-res-song').textContent = pk.name;
-  $('#pad-res-buddy').src = `assets/mascot/${r.stars >= 2 ? 'kong_cheer' : r.stars === 1 ? 'kong_idle' : 'kong_miss'}.webp`;
-  $$('#pad-res-stars i').forEach((el, i) => {
-    el.className = i < r.stars ? 'on' : '';
-    el.style.animationDelay = `${0.25 + i * 0.22}s`;
-  });
-  $('#pad-res-grade').textContent = r.full ? 'FC' : r.grade;
-  $('#pad-res-grade').className = 'g-' + (r.full ? 'fc' : r.grade.toLowerCase());
   $('#pad-res-new').hidden = !isNew;
+  $('#pad-res-break').innerHTML = r.miss ? `시간 <b>${padRecText(r.timeMs)}</b> + 헛침 <b>${r.miss}</b> × ${PAD_MISS_SEC}초` : `시간 <b>${padRecText(r.timeMs)}</b> · 헛침 없음 🎯`;
   $('#pad-res-stats').innerHTML =
-    `<div class="p2-res-acc"><span>실수</span><b>${r.miss}</b><span>최대 콤보</span><b>${r.maxCombo}</b></div>` +
-    `<div class="p2-res-acc"><span>주사위</span><b>${r.cells}개 · ${r.taps}번</b><span>1초에</span><b>${r.speed.toFixed(1)}번</b></div>`;
+    `<span><small>헛침</small><b>${r.miss}</b></span><span><small>최대 콤보</small><b>${r.maxCombo}</b></span>` +
+    `<span><small>주사위</small><b>${r.cells}</b></span><span><small>1초에</small><b>${r.speed.toFixed(1)}번</b></span>`;
   const el = $('#pad-res-score');
   const t0 = performance.now();
   const step = () => {
     const k = Math.min(1, (performance.now() - t0) / 900);
-    el.textContent = `${(r.time * (1 - Math.pow(1 - k, 3))).toFixed(1)}초`;
+    el.textContent = padRecText(r.rec * (1 - Math.pow(1 - k, 3)));
     if (k < 1 && !$('#pad-over').hidden) requestAnimationFrame(step);
   };
   padLayers('pad-over');
   requestAnimationFrame(step);
   // 🔔 환호는 판이 끝나는 순간 PadGame 이 이미 냄 (주사위·금화 쏟아질 때)
+  padSubmit(r, pk);
 }
+/** 🏆 랭킹에 올리기 (랭킹전만) */
+async function padSubmit(r, pk) {
+  const rk = $('#pad-res-rank');
+  rk.hidden = true;
+  const say = (html) => {
+    if (pad.last !== r) return;
+    rk.innerHTML = html;
+    rk.hidden = false;
+  };
+  if (!pk.rank) return say('🎵 연습 판은 랭킹에 안 올라가요');
+  if (!state.api || state.api.mode !== 'server') return say('📴 서버가 쉬는 중 · 기록은 이 폰에 남아요');
+  if (rankLocked()) return say('🏆 랭킹은 <button class="link" data-action="login-open">카카오 로그인</button> 하면 올라가요');
+  if (!isConfirmed()) return say('🏆 랭킹에 올리려면 <button class="link" data-action="rank-join">이용 등록</button>');
+  const run = pad.run && pad.run.key === pk.rank ? pad.run : null;
+  pad.run = null;
+  if (!run) return say('랭킹에 못 올렸어요 (서버 연결) · 다음 판에 다시');
+  say('기록 올리는 중…');
+  try {
+    const out = await state.api.submitScore({ runToken: run.tok, level: pk.rank, timeMs: r.timeMs, miss: r.miss, taps: r.taps, maxCombo: r.maxCombo });
+    refreshCoins();
+    if (out.improved && out.rank) say(`🏆 스테이지 ${pk.n + 1} 랭킹 <b>${out.rank}위</b>!`);
+    else if (out.improved) say(out.over ? '🏆 랭킹에 올라갔어요 · 200위 밖' : '🏆 랭킹에 올라갔어요!');
+    else say(`내 최고 기록 <b>${padRecText(out.rec)}</b> 그대로예요`);
+  } catch (e) {
+    if (e && e.status === 409) return;
+    say('랭킹에 못 올렸어요. 다음 판에 다시 해 볼게요');
+  }
+}
+
+// ----- 🏆 쿵짝 패드 랭킹 (패드 총합 · 스테이지별) — 주사위 시상대 -----
+const prk = { tab: 'total', stage: 0, from: 'screen-pad' };
+function openPadRank(stage) {
+  const act = $$('.screen.active')[0];
+  if (act && act.id !== 'screen-padrank') prk.from = act.id === 'screen-padplay' ? 'screen-pad' : act.id;
+  if (Number.isInteger(stage)) {
+    prk.tab = 'stage';
+    prk.stage = stage;
+  }
+  stopPad();
+  padLayers(null);
+  show('screen-padrank');
+  renderPadRank();
+}
+async function renderPadRank() {
+  $$('#prk-tabs [data-prtab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.prtab === prk.tab)));
+  const chips = $('#prk-stages');
+  chips.hidden = prk.tab !== 'stage';
+  if (prk.tab === 'stage') {
+    chips.innerHTML = PAD_STAGES.map((sg, n) => `<button type="button" data-prstage="${n}" aria-pressed="${n === prk.stage}">${n + 1}</button>`).join('');
+    const on = chips.querySelector('[aria-pressed="true"]');
+    if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  $('#prk-note').innerHTML =
+    prk.tab === 'total'
+      ? `깬 스테이지가 많은 순 · 같으면 기록 합이 짧은 순<br>기록 = 시간 + 헛침 1번당 ${PAD_MISS_SEC}초`
+      : `<b>스테이지 ${prk.stage + 1} · ${escapeHtml(getLevel(PAD_STAGES[prk.stage].song).name)}</b><br>기록 = 시간 + 헛침 1번당 ${PAD_MISS_SEC}초 · 같으면 먼저 낸 사람이 위`;
+  const list = $('#prk-list');
+  if (!state.api || state.api.mode !== 'server') return void (list.innerHTML = '<p class="prk-empty">서버에 연결되면 순위가 보여요</p>');
+  list.innerHTML = '<p class="prk-empty">주사위 굴리는 중…</p>';
+  const want = `${prk.tab}:${prk.stage}`;
+  try {
+    const d = prk.tab === 'total' ? await state.api.hall('pad') : await state.api.leaderboard(padKey(prk.stage));
+    if (`${prk.tab}:${prk.stage}` !== want || !$('#screen-padrank').classList.contains('active')) return;
+    const total = prk.tab === 'total';
+    const recOf = (e) => (total ? (e.n || 0) * PAD_SCORE_BASE - e.score : e.rec ?? padRecOfScore(e.score));
+    const main = (e) => padRecText(recOf(e));
+    const sub = (e) => (total ? `${e.n || 0}스테이지` : e.miss ? `헛침 ${e.miss}` : '헛침 0 🎯');
+    const entries = d.entries || [];
+    const top = entries.filter((e) => e.rank >= 1 && e.rank <= 3).slice(0, 3);
+    const pods = [1, 0, 2]
+      .filter((i) => top[i])
+      .map((i) => {
+        const e = top[i];
+        return `<div class="prk-pod p${e.rank} ${e.me ? 'me' : ''}"><span class="prk-pav">${avatarHtml(e.av, e.username, 'av-lg')}</span><b class="prk-pn">${escapeHtml(e.username || '')}</b><span class="prk-ps">${main(e)}</span><small>${sub(e)}</small>
+          <span class="prk-block">${padDieHtml(e.rank, null, 'rank-die')}</span></div>`;
+      })
+      .join('');
+    const row = (e, mine = false) =>
+      `<div class="prk-row ${e.me || mine ? 'me' : ''}"><span class="r">${e.rank || '-'}</span>${avatarHtml(e.av, e.username, 'av-sm')}<span class="n">${escapeHtml(e.username || '')}</span><span class="s">${main(e)}<small>${sub(e)}</small></span></div>`;
+    const rest = entries.filter((e) => !top.includes(e));
+    let html = entries.length ? (pods ? `<div class="prk-pods">${pods}</div>` : '') + rest.map((e) => row(e)).join('') : '<p class="prk-empty">🎲 아직 기록 없음</p>';
+    if (d.me && !entries.some((e) => e.me)) html += `<div class="prk-mine">${row({ ...d.me, username: state.me.player?.username || '나', av: state.me.player?.av, rank: d.me.rank || (d.me.cap ? `${d.me.cap}+` : null) }, true)}</div>`;
+    list.innerHTML = html;
+  } catch {
+    list.innerHTML = '<p class="prk-empty">순위를 못 불러왔어요. 잠시 뒤에 다시 해 주세요</p>';
+  }
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-prtab],[data-prstage]');
+  if (!t) return;
+  if (t.dataset.prtab) prk.tab = t.dataset.prtab === 'stage' ? 'stage' : 'total';
+  else prk.stage = Number(t.dataset.prstage) || 0;
+  renderPadRank();
+});
 
 const P2_NAME = { tiles: 'A 타일', keys: 'B 건반' };
 const p2 = { song: 1, style: null, game: null, fast: !!load('p2Fast', false) };
@@ -7183,6 +7293,13 @@ function openModes() {
   const best = tileBests();
   const n = Object.values(best).filter((b) => b && b.laps >= 1).length;
   $('#mb-tiles-sub').textContent = n ? `★ 받은 곡 ${n}/${TILE_SONGS.length} · 바퀴마다 빨라져요` : '명곡을 타일로 · 바퀴마다 빨라져요';
+  // 🎲 미니게임 쿵짝 패드 (출시 전엔 운영자 기기만)
+  refreshPadBtn();
+  if (padOn()) {
+    const pb = load('padBest', {}) || {};
+    const done = PAD_STAGES.filter((_, i) => pb[`st:${i}`]).length;
+    $('#mb-pad-sub').textContent = done ? `스테이지 ${done}/${PAD_STAGES.length} 깸 · 시간 + 헛침으로 1등` : '주사위 눈만큼 톡톡 · 시간 + 헛침으로 1등';
+  }
   openModal('modal-modes');
 }
 
@@ -8931,6 +9048,16 @@ const ACTIONS = {
     padLayers(null);
     renderPad();
     show('screen-pad');
+  },
+  'pad-back': () => {
+    stopPad();
+    show(pad.from && $('#' + pad.from) ? pad.from : 'screen-home2');
+    if (pad.from === 'screen-home2' || !pad.from) openModes();
+  },
+  'pad-rank': () => openPadRank(pad.tab === 'stage' && $('#screen-padplay').classList.contains('active') ? pad.stage : undefined),
+  'pad-rank-back': () => {
+    renderPad();
+    show(prk.from && $('#' + prk.from) ? prk.from : 'screen-pad');
   },
   'p2-go': () => {
     p2.turned = true;

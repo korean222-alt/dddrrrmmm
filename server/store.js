@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { shiftOldLevelKey, LAST_LEVEL_ID } from '../public/js/charts.js';
 import { isTileSlot } from '../public/js/tiles.js';
+import { isPadSlot } from '../public/js/padgame.js';
 import { DECK_RESET_BEFORE, ELISE_FROM } from './pgstore.js';
 
 // 이용 통계는 1년 보관
@@ -294,7 +295,7 @@ export class JsonStore {
   }
   _seasonAll(season, board) {
     const rows = [];
-    const want = (lv) => (board === 'endless' ? lv <= 0 : board === 'tiles' ? isTileSlot(lv) : lv > 0 && lv <= LAST_LEVEL_ID);
+    const want = (lv) => (board === 'endless' ? lv <= 0 : board === 'tiles' ? isTileSlot(lv) : board === 'pad' ? isPadSlot(lv) : lv > 0 && lv <= LAST_LEVEL_ID);
     for (const p of Object.values(this.data.players)) {
       if (!p.username || p.hiddenAt || !p.checkedAt) continue;
       const src = Number(season) === 1 ? p.bests || {} : this.data.seasonScores[`${season}|${p.igsid}`] || {};

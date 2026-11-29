@@ -4,6 +4,7 @@
 
 import { LAST_LEVEL_ID } from '../public/js/charts.js';
 import { TILE_SLOT0, TILE_SLOT_MAX } from '../public/js/tiles.js';
+import { PAD_SLOT0, PAD_SLOT_MAX } from '../public/js/padgame.js';
 const parseIntro = (v) => {
   if (!v) return null;
   try {
@@ -14,7 +15,8 @@ const parseIntro = (v) => {
 };
 
 /** 시즌 총합 판마다 더하는 기록 (stage = 드럼 단계, endless = 무제한, tiles = 🎹 피아노 타일 곡들) */
-export const boardWhere = (board) => (board === 'endless' ? 's.level <= 0' : board === 'tiles' ? `s.level > ${TILE_SLOT0} AND s.level <= ${TILE_SLOT_MAX}` : `s.level > 0 AND s.level <= ${LAST_LEVEL_ID}`);
+export const boardWhere = (board) =>
+  board === 'endless' ? 's.level <= 0' : board === 'tiles' ? `s.level > ${TILE_SLOT0} AND s.level <= ${TILE_SLOT_MAX}` : board === 'pad' ? `s.level > ${PAD_SLOT0} AND s.level <= ${PAD_SLOT_MAX}` : `s.level > 0 AND s.level <= ${LAST_LEVEL_ID}`;
 
 /** 🛒 wallet.owned (JSON 글자) → 배열 */
 const parseOwned = (v) => {

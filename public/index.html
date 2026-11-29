@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Jua&display=swap" />
-  <link rel="stylesheet" href="css/style.css?v=0342df8afd" />
+  <link rel="stylesheet" href="css/style.css?v=4b78ee6c34" />
 </head>
 <body>
   <div id="app">
@@ -96,7 +96,6 @@
           <button class="h2-big h2-multi" data-action="room-open"><span class="h2-big-ico" data-icon="swords"></span><b>멀티</b><small>친구·랜덤 대결</small></button>
           <button class="h2-big h2-maps" data-action="maps-open"><span class="h2-big-ico" data-icon="piano"></span><b>유저 맵</b><small>다 같이 만든 곡</small></button>
         </div>
-        <button class="h2-chat h2-pad" data-action="pad-open" id="h2-pad" hidden><b>🥁 쿵짝 패드</b><small>미리보기 · 나만 보여요</small></button>
         <button class="h2-chat" data-action="chat-open"><b>💬 채팅</b><small id="h2-chat-sub">매일 저녁 6시~8시</small></button>
         <footer class="title-foot" id="title-foot2"></footer>
       </div>
@@ -924,29 +923,52 @@
     </section>
 
     <!-- 🥁 쿵짝 패드 미리보기 (2026-11-28, 운영자만 /?pad=okay) -->
-    <section id="screen-pad" class="screen" aria-label="쿵짝 패드">
-      <header class="bar">
-        <button class="icon-btn" data-action="home" aria-label="뒤로"><span data-icon="back"></span></button>
+    <!-- 🎲 쿵짝 패드 미니게임 (2026-11-29 사용자 '출시 앞서 시즌 2처럼 · 게임 시작 → 미니게임 · 랭킹 · 디자인은 주사위 스타일', 운영자만 /?pad=okay) -->
+    <section id="screen-pad" class="screen pad-screen" aria-label="쿵짝 패드">
+      <header class="bar pad-bar">
+        <button class="icon-btn" data-action="pad-back" aria-label="뒤로"><span data-icon="back"></span></button>
         <h2>쿵짝 패드</h2>
-        <span class="bar-spacer"></span>
+        <button class="pad-rank-btn" data-action="pad-rank" aria-label="랭킹"><span class="pr-cup">🏆</span><small>랭킹</small></button>
       </header>
-      <div class="p2">
-        <div class="p2-hero">
-          <span class="p2-hero-tag">PREVIEW</span>
-          <b>읽고, 맞는 패드!</b>
-          <p>같은 눈 패드를 눈 개수만큼 눌러 주사위를 채워요</p>
-          <div class="pad-legend"><span class="pl-0"><i><u></u></i>쿵</span><span class="pl-1"><i><u></u><u></u></i>짝</span><span class="pl-2"><i><u></u><u></u><u></u></i>챙</span></div>
+      <div class="pad-wrap">
+        <div class="pad-hero">
+          <div class="pad-dice3" aria-hidden="true"><i class="pd pd1 "><u></u></i><i class="pd pd2 "><u></u><u></u></i><i class="pd pd3 "><u></u><u></u><u></u></i></div>
+          <div class="pad-names" aria-hidden="true"><span>쿵</span><span>짝</span><span>챙</span></div>
+          <span class="pad-tag">MINI GAME</span>
+          <b class="pad-title">주사위 눈만큼 톡톡!</b>
+          <p class="pad-rule">기록 = 걸린 시간 + 헛침 1번당 <b>2초</b> · 짧을수록 1등</p>
         </div>
-        <div class="seg pad-tabs" id="pad-tabs">
-          <button type="button" data-action="pad-tab" data-id="stage" aria-pressed="true"><b>🎯 딱! 스테이지</b></button>
-          <button type="button" data-action="pad-tab" data-id="song" aria-pressed="false"><b>🎵 노래</b></button>
+        <div class="pad-tabs2" id="pad-tabs">
+          <button type="button" data-action="pad-tab" data-id="stage" aria-pressed="true">🏆 랭킹전</button>
+          <button type="button" data-action="pad-tab" data-id="song" aria-pressed="false">🎵 연습</button>
         </div>
-        <div class="p2-songs" id="pad-songs"></div>
+        <div class="pad-grid" id="pad-songs"></div>
         <div class="pad-diffs" id="pad-diffs"></div>
-        <p class="hint" id="pad-diff-hint"></p>
-        <button class="btn btn-primary pad-go" data-action="pad-play">시작</button>
+        <p class="pad-hint" id="pad-diff-hint"></p>
+      </div>
+      <div class="pad-go-bar">
+        <button class="pad-go" data-action="pad-play"><span class="pad-go-die"><i class="pd pd1 "><u></u></i></span><b>시작</b><small id="pad-go-sub"></small></button>
       </div>
     </section>
+
+    <!-- 🏆 쿵짝 패드 랭킹 (총합 · 스테이지별) -->
+    <section id="screen-padrank" class="screen pad-screen" aria-label="쿵짝 패드 랭킹">
+      <header class="bar pad-bar">
+        <button class="icon-btn" data-action="pad-rank-back" aria-label="뒤로"><span data-icon="back"></span></button>
+        <h2>쿵짝 패드 랭킹</h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="pad-wrap">
+        <div class="pad-tabs2" id="prk-tabs">
+          <button type="button" data-prtab="total" aria-pressed="true">🎲 패드 총합</button>
+          <button type="button" data-prtab="stage" aria-pressed="false">🎯 스테이지별</button>
+        </div>
+        <div class="prk-stages" id="prk-stages" hidden></div>
+        <div class="prk-list" id="prk-list"></div>
+        <p class="prk-note" id="prk-note"></p>
+      </div>
+    </section>
+
     <section id="screen-padplay" class="screen" aria-label="쿵짝 패드 치기">
       <div class="p2-stage" id="pad-stage">
         <canvas id="pad-canvas"></canvas>
@@ -961,21 +983,20 @@
             <button class="btn btn-ghost" data-action="pad-exit">나가기</button>
           </div>
         </div>
-        <div class="p2-layer" id="pad-over" hidden>
-          <div class="p2-res">
-            <div class="p2-res-left">
-              <img class="p2-res-buddy" id="pad-res-buddy" alt="" />
-              <div class="p2-res-song" id="pad-res-song"></div>
-              <div class="p2-res-stars" id="pad-res-stars"><i></i><i></i><i></i></div>
-              <div class="p2-res-score"><span id="pad-res-score">0</span><em id="pad-res-grade">A</em></div>
-              <div class="p2-res-new" id="pad-res-new" hidden>최고 기록!</div>
-            </div>
-            <div class="p2-res-right">
-              <div class="p2-res-stats" id="pad-res-stats"></div>
-              <div class="p2-res-btns">
-                <button class="btn btn-ghost" data-action="pad-exit">곡 고르기</button>
-                <button class="btn btn-primary" data-action="pad-again">다시</button>
-              </div>
+        <div class="p2-layer pad-res-layer" id="pad-over" hidden>
+          <div class="pad-res">
+            <div class="pad-res-dice" aria-hidden="true"><i class="pd pd1 "><u></u></i><i class="pd pd2 "><u></u><u></u></i><i class="pd pd3 "><u></u><u></u><u></u></i></div>
+            <div class="pad-res-song" id="pad-res-song"></div>
+            <div class="pad-res-label">내 기록</div>
+            <div class="pad-res-rec"><span id="pad-res-score">0.00초</span></div>
+            <div class="pad-res-new" id="pad-res-new" hidden>최고 기록!</div>
+            <div class="pad-res-break" id="pad-res-break"></div>
+            <div class="pad-res-stats" id="pad-res-stats"></div>
+            <div class="pad-res-rank" id="pad-res-rank" hidden></div>
+            <div class="pad-res-btns">
+              <button class="btn btn-ghost" data-action="pad-exit">스테이지</button>
+              <button class="btn btn-ghost" data-action="pad-rank">🏆 랭킹</button>
+              <button class="btn btn-primary" data-action="pad-again">다시</button>
             </div>
           </div>
         </div>
@@ -1307,6 +1328,13 @@
         <span class="mb-art mb-art-s3"><i>?</i></span>
         <span class="mb-txt"><span class="mb-tag mb-tag-lock">🔒 미공개</span><b>시즌 3</b><small>준비 중이에요</small></span>
       </button>
+      <div class="mb-mini" id="mb-mini" hidden>
+        <div class="mb-mini-h"><b>미니게임</b><small>미리보기 · 나만 보여요</small></div>
+        <button class="mode-big mb-pad" data-action="pad-open">
+          <span class="mb-art mb-art-pad"><i class="pd pd1 "><u></u></i><i class="pd pd2 "><u></u><u></u></i><i class="pd pd3 "><u></u><u></u><u></u></i></span>
+          <span class="mb-txt"><span class="mb-live mb-live-pad"><i></i>미니게임 랭킹</span><b>쿵짝 패드</b><small id="mb-pad-sub">주사위 눈만큼 톡톡 · 시간 + 헛침으로 1등</small></span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1665,6 +1693,6 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/app.js?v=bed6ecb3d7" defer></script>
+  <script src="js/app.js?v=8326d1c10a" defer></script>
 </body>
 </html>

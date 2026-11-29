@@ -17,6 +17,7 @@ import { googleAuthUrl, googleUserId, googleHash } from './google.js';
 import { cleanMap, mapDifficulty, mapLevel } from '../public/js/usermap.js';
 import { buyItem, cleanOwned, legacyRefund, seasonRewards } from '../public/js/shop.js';
 import { seasonAt, endedSeasons, HALL_BOARDS, hallBoardsOf, cleanHallImage, SEASONS } from '../public/js/season.js';
+import { padStage, checkPadRun, padRecOfScore } from '../public/js/padgame.js';
 import { tileSong, tileSlot, tileClosed, checkTileRun, lapGrade, gradeLaps, TILE_SONGS, mapTileMax, isTileSlot, TILE_SLOT0, tileLap, lapStars } from '../public/js/tiles.js';
 import { applyS2, cleanCommunity, COMMUNITY_DEFAULT, s2Of } from '../public/js/quests.js';
 import { LEVELS, LAST_LEVEL_ID, getLevel, levelDuration, noteCount, maxScore, scoreBounds, gradeFor, COUNT_IN_BARS, barDur, ENDLESS_ID, ROUND_BARS, roundBpm, pointsFor, levelEndlessBase, LEVEL_ENDLESS_STEP, needsVerify, isClosed, diamondsFor } from '../public/js/charts.js';
@@ -2190,6 +2191,15 @@ export function createHandler(cfg, { store, meter = null }) {
       const body = await readJson(request);
       // 이용 통계가 얹혀 왔으면 같이 저장 (따로 /api/track 요청 안 해도 되게)
       if (body.track && limitTrack(ip)) await saveTrack(request, body.track, setCookies).catch(() => {});
+      // 🎲 쿵짝 패드 딱! 스테이지 (2026-11-29, 출시 전 미리보기 — 화면은 운영자 기기만): 토큰만
+      const padSt = padStage(body.level);
+      if (padSt) {
+        const ppl = await getPlayer(request);
+        const runToken = sign({ l: padSt.key, t: Date.now(), n: newId() }, cfg.sessionSecret);
+        notePre(ppl, body);
+        const coins = body.coins ? await takeCoins(ppl, body.coins) : null;
+        return json(200, { runToken, ...(coins || {}) });
+      }
       // 🎹 시즌 2 피아노 타일: 처음 TILE_FREE 곡은 누구나, 나머지는 드럼 4단계부터처럼 팔로워 인증
       const tile = tileSong(body.level);
       if (tile) {
@@ -2288,6 +2298,27 @@ export function createHandler(cfg, { store, meter = null }) {
         const mine = out && out.improved && brake() < 2 ? await store.rankOf(slot, pl.igsid) : null;
         return json(200, wc({ improved: !!(out && out.improved), best: out ? out.best : v.tiles, rank: mine ? mine.rank : null, over: !!(mine && mine.over), busy: !!(out && out.improved) && !mine, kept: !(out && out.improved), next: nextTokens([tile.key]) }));
       }
+      // 🎲 쿵짝 패드: 기록 = 시간 + 헛침 × 2초 (짧을수록 위) → score = 기준 − 기록. 스테이지별 + 시즌 총합 판 'pad'
+      const padSt = padStage(body.level);
+      if (padSt) {
+        const run = unsign(body.runToken, cfg.sessionSecret);
+        if (!run || run.l !== padSt.key) return json(400, wc({ error: 'bad_run' }));
+        const v = checkPadRun(padSt.n, body, (Date.now() - run.t) / 1000);
+        if (!v.ok) return json(400, wc({ error: v.error }));
+        if (await store.runUsed(run.n)) return json(409, wc({ error: 'run_used' }));
+        const chk = JSON.stringify({ ms: Math.max(0, Date.now() - run.t), pad: 1, t: v.timeMs, mi: v.miss });
+        const out = await store.recordScore(pl.igsid, padSt.slot, { score: v.score, grade: String(v.miss), maxCombo: v.maxCombo, chk });
+        if (out && out.improved) await store.useRun(run.n, Date.now() + 2 * 24 * 3600 * 1000);
+        const sn = seasonAt().n;
+        if (sn > 1) await store.recordSeasonScore(sn, pl.igsid, padSt.slot, v.score);
+        if (out && out.improved) {
+          await hallBump(pl.igsid, 'pad');
+          boardChanged(padSt.slot, pl.igsid);
+        }
+        const mine = out && out.improved && brake() < 2 ? await store.rankOf(padSt.slot, pl.igsid) : null;
+        const best = out ? out.best : v.score;
+        return json(200, wc({ improved: !!(out && out.improved), best, rec: padRecOfScore(best), rank: mine ? mine.rank : null, over: !!(mine && mine.over), busy: !!(out && out.improved) && !mine, kept: !(out && out.improved) }));
+      }
       // 🗄 시즌 2 를 연 뒤(11-27): 드럼·무제한 랭킹은 시즌 1 로 끝 (기록은 scores_s1 에 보관, 명예의 전당에서만) — 코인만 받음
       if ((await s2Load()).open) return json(200, wc({ closed: true }));
       const em = endlessMode(body.level);
@@ -2325,7 +2356,7 @@ export function createHandler(cfg, { store, meter = null }) {
     // 🏛 명예의 전당: 이번 시즌 총합 랭킹(단계·무제한) + 끝난 시즌 1·2·3등(사진 포함)
     if (p === '/api/hall' && m === 'GET') {
       const bq = url.searchParams.get('board');
-      const board = bq === 'endless' ? 'endless' : bq === 'tiles' ? 'tiles' : 'stage';
+      const board = bq === 'endless' ? 'endless' : bq === 'tiles' ? 'tiles' : bq === 'pad' ? 'pad' : 'stage';
       await ensureHall();
       const pl = await getPlayer(request);
       const season = seasonAt();
@@ -2358,7 +2389,7 @@ export function createHandler(cfg, { store, meter = null }) {
       }
       // 🙂 타일 총합 1·2·3등 프로필 이미지 + 한 줄 소개 (시상대, 2026-11-27) — 3명만, 인스턴스 10분 기억
       let avOf = {};
-      if (board === 'tiles') {
+      if (board === 'tiles' || board === 'pad') {
         const ids = top.slice(0, 3).map((r) => r.igsid).filter(Boolean);
         if (ids.length)
           avOf = await cached(`hall:av2:${ids.join(',')}`, 10 * 60 * 1000, async () => {
@@ -2455,6 +2486,17 @@ export function createHandler(cfg, { store, meter = null }) {
       return json(200, { level: 'total', levels: LAST_LEVEL_ID, entries, me: mine ? { rank: mine.rank, score: mine.score, levels: mine.n, cap: mine.cap || null } : null });
     }
 
+    // 🎲 쿵짝 패드 스테이지 랭킹 (?level=p3): 기록(ms) + 헛침
+    const lbPad = p === '/api/leaderboard' && m === 'GET' ? padStage(url.searchParams.get('level')) : null;
+    if (lbPad) {
+      const pl = await getPlayer(request);
+      const lb = await boardOf(lbPad.slot);
+      const ent = (r) => ({ rank: r.rank, username: r.username, av: r.av || null, score: r.score, rec: padRecOfScore(r.score), miss: Number(r.grade) || 0 });
+      const entries = lb.rows.map((r) => ({ ...ent(r), me: pl ? r.igsid === pl.igsid : false }));
+      const inTop = pl && lb.rows.find((r) => r.igsid === pl.igsid);
+      const mine = inTop ? { rank: inTop.rank, score: inTop.score } : pl && brake() < 1 ? await myRank(lbPad.slot, pl.igsid) : null;
+      return json(200, { level: lbPad.key, entries, me: mine ? { rank: mine.rank, over: !!mine.over, score: mine.score, rec: padRecOfScore(mine.score) } : null });
+    }
     // 🎹 타일 곡 랭킹 (?level=t3): 친 타일 수 + 돈 바퀴(별·왕관)
     const lbTile = p === '/api/leaderboard' && m === 'GET' ? tileSong(url.searchParams.get('level')) : null;
     if (lbTile) {

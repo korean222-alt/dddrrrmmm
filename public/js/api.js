@@ -157,7 +157,7 @@ function serverApi(boot = null) {
       const key = 'hall:' + board + (final ? ':f' : '');
       const hit = lbCache.get(key);
       if (hit && Date.now() - hit.at < LB_CACHE_MS) return hit.p;
-      const p = http('GET', `/api/hall?board=${board === 'endless' ? 'endless' : board === 'tiles' ? 'tiles' : 'stage'}${final ? '&final=1' : ''}`);
+      const p = http('GET', `/api/hall?board=${board === 'endless' ? 'endless' : board === 'tiles' ? 'tiles' : board === 'pad' ? 'pad' : 'stage'}${final ? '&final=1' : ''}`);
       lbCache.set(key, { at: Date.now(), p });
       p.catch(() => lbCache.delete(key));
       return p;

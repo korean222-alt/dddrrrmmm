@@ -68,10 +68,12 @@ test('별·기록 비교', () => {
   assert.equal(padStars(3), 2);
   assert.equal(padStars(10), 1);
   assert.equal(padStars(11), 0);
-  assert.ok(padBetter({ stars: 3, time: 30 }, { stars: 2, time: 10 }));
-  assert.ok(padBetter({ stars: 2, time: 10 }, { stars: 2, time: 12 }));
-  assert.ok(!padBetter({ stars: 2, time: 13 }, { stars: 2, time: 12 }));
-  assert.ok(padBetter({ stars: 0, time: 99 }, { score: 5000, stars: 3 }));
+  // 기록 = 시간 + 헛침 × 2초 (11-29 랭킹 규칙): 짧은 쪽이 좋음
+  assert.ok(padBetter({ time: 10, miss: 0 }, { time: 12, miss: 0 }));
+  assert.ok(!padBetter({ time: 13, miss: 0 }, { time: 12, miss: 0 }));
+  assert.ok(!padBetter({ time: 10, miss: 2 }, { time: 13, miss: 0 }), '헛침 2번 = +4초');
+  assert.ok(padBetter({ time: 10, miss: 1 }, { time: 13, miss: 0 }));
+  assert.ok(padBetter({ time: 99, miss: 9 }, { score: 5000, stars: 3 }), '예전 기록(time 없음)이면 새 것');
 });
 
 test('🎯 딱! 스테이지: 같은 주사위가 쭉 → 묶음마다 하나만 딱, 연달아 안 나옴 · 눈 수 = 멜로디 음 수', () => {
