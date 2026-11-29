@@ -233,6 +233,7 @@ const FLY = 90; // 패드에서 눈이 날아가는 시간(ms)
 const FLIP = 210; // 다 채운 주사위가 굴러 뒤집히는 시간
 const LAND = 170; // 내려앉아 찌그러졌다 펴지는 시간
 const ease = (k) => 1 - Math.pow(1 - k, 3);
+const INTRO_MS = 1900; // 영상 맨 처음 손가락 안내 (그 뒤 3·2·1)
 
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -241,7 +242,7 @@ export class PadGame {
    * @param {{ audio, canvas, level, diff, chart?, onEnd, auto?, reel?, maxSec?, mute?, dpr? }} o
    *   auto = 저절로 침(멜로디 박자대로) · reel = 🎬 영상 찍기 {top, bottom, label, end:{big, sub}} · maxSec = 이만큼 치면 끝
    */
-  constructor({ audio, canvas, level, diff, chart, onEnd, auto = false, reel = null, maxSec = 0, mute = false, dpr = 0, focusRow = 1, speed = 1, beat = 0, countIn = 0 }) {
+  constructor({ audio, canvas, level, diff, chart, onEnd, auto = false, reel = null, maxSec = 0, mute = false, dpr = 0, focusRow = 1, speed = 1, beat = 0, countIn = 0, intro = '' }) {
     this.audio = audio;
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
@@ -258,6 +259,8 @@ export class PadGame {
     this.beat = beat || 0;
     this.countIn = this.beat ? countIn : 0;
     this._countShown = -1;
+    // 👆 영상 맨 처음 「따라 눌러봐!」 + 손가락이 주사위 → 맞는 패드를 톡톡 (2026-11-29 사용자, 자동 연주만)
+    this.intro = auto ? String(intro || '').trim() : '';
     this.focusRow = focusRow; // 지금 줄이 위에서 몇 번째 칸에 오게 (썸네일은 더 아래로)
     this.fingerAt = [-1e9, -1e9, -1e9];
     const ch = chart || padChart(level, diff);
@@ -301,7 +304,11 @@ export class PadGame {
     c.addEventListener('pointerdown', this._onDown);
     for (const ev of ['touchstart', 'touchmove', 'touchend']) c.addEventListener(ev, this._onTouch, { passive: false });
     this.state = 'playing';
-    if (this.auto) this.autoAt = nowMs() + 700;
+    if (this.auto) {
+      const t = nowMs();
+      this.introAt = t + 200;
+      this.autoAt = t + (this.intro ? INTRO_MS : 700);
+    }
     try {
       if (!this.mute && this.audio.loadTrack) this.audio.loadTrack('assets/sfx/cheer.mp3'); // 끝날 때 환호 (미리 받아 둠)
     } catch {}
@@ -941,6 +948,7 @@ export class PadGame {
       g.fillRect(0, 0, W, H);
     }
     const endCard = this.endCardAt && now >= this.endCardAt;
+    if (this.intro && this.state === 'playing') this._drawIntro(now);
     if (this.countIn && this.auto && this.state === 'playing') this._drawCountIn(now);
     if (this.reel) this._drawReel(now, endCard);
     if (endCard) this._drawReelEnd(now);
@@ -1051,7 +1059,7 @@ export class PadGame {
       g.fillStyle = tg;
       g.fillText(`${b.n} COMBO!`, 0, 0);
       g.restore();
-    } else if (this.idx === 0 && !this.miss) {
+    } else if (this.idx === 0 && !this.miss && !this.intro) {
       g.fillStyle = 'rgba(255,255,255,0.85)';
       g.font = font(Math.min(20, this.W * 0.045));
       g.textAlign = 'center';
@@ -1481,6 +1489,137 @@ export class PadGame {
     line(r.top, this.topPad * 0.36, top, '#ffffff', 1);
     if (r.label) line(r.label, this.topPad * 0.36 + top * 1.05, Math.min(15, W * 0.035), '#FFD84A', clamp((6 - age) / 0.6, 0.75, 1));
     if (!endCard) line(r.bottom, H * 0.972, Math.min(20, W * 0.047), '#ffffff', 0.92);
+  }
+
+  /** 첫 탭 시각 (자동 연주) */
+  _firstTapAt() {
+    if (!this.autoAt) return 0;
+    return this.beat ? this.autoAt + this.countIn * this.beat * 1000 : this.autoAt;
+  }
+
+  /** 👆 맨 처음: 「따라 눌러봐!」 + 손가락이 지금 주사위를 톡 → 맞는 패드로 내려가 톡 (첫 탭까지 되풀이) */
+  _drawIntro(now) {
+    const first = this._firstTapAt();
+    if (!this.introAt || !first || now < this.introAt || this.taps > 0 || now > first + 250) return;
+    const { g, W, cell } = this;
+    const age = now - this.introAt;
+    const fade = Math.min(1, age / 250) * Math.min(1, Math.max(0, (first + 250 - now) / 250));
+    // 문구 (주사위 판과 패드 사이, 톡 튀어나오고 살짝 숨쉼)
+    const pk = Math.min(1, age / 320);
+    const pop = (pk < 1 ? 0.5 + 0.62 * ease(pk) - 0.12 * Math.sin(pk * Math.PI) : 1) * (1 + 0.035 * Math.sin(now / 160));
+    const px = Math.min(40, W * 0.095);
+    g.save();
+    g.globalAlpha = fade;
+    g.translate(W / 2, this.padTop - this.H * 0.045);
+    g.scale(pop, pop);
+    g.font = font(px);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = px * 0.2;
+    g.strokeStyle = 'rgba(16,12,46,0.95)';
+    g.strokeText(this.intro, 0, 0);
+    const tg = g.createLinearGradient(0, -px / 2, 0, px / 2);
+    tg.addColorStop(0, '#fff6c2');
+    tg.addColorStop(1, '#ffb52e');
+    g.fillStyle = tg;
+    g.fillText(this.intro, 0, 0);
+    g.restore();
+    // 손가락: 주사위로 → 톡 → 맞는 패드로 → 톡 (한 바퀴 1.5초)
+    const c = this.cells[this.idx];
+    const p = c && this.pads && this.pads[c.pad];
+    if (!p) return;
+    const die = this._cellXY(this.idx);
+    const pad = { x: p.x + p.w * 0.5, y: p.y + p.fh * 0.42 };
+    const k = (age % 1500) / 1500;
+    let x;
+    let y;
+    let press = 0;
+    let ring = null;
+    if (k < 0.18) {
+      const m = ease(k / 0.18);
+      x = pad.x + (die.x - pad.x) * m;
+      y = pad.y + (die.y - pad.y) * m;
+    } else if (k < 0.42) {
+      x = die.x;
+      y = die.y;
+      press = Math.sin(((k - 0.18) / 0.24) * Math.PI);
+      ring = { x, y, t: (k - 0.18) / 0.24, w: cell };
+    } else if (k < 0.62) {
+      const m = ease((k - 0.42) / 0.2);
+      x = die.x + (pad.x - die.x) * m;
+      y = die.y + (pad.y - die.y) * m;
+    } else {
+      x = pad.x;
+      y = pad.y;
+      press = k < 0.86 ? Math.sin(((k - 0.62) / 0.24) * Math.PI) : 0;
+      if (k < 0.86) ring = { x, y, t: (k - 0.62) / 0.24, w: p.w * 0.8 };
+    }
+    if (ring) {
+      g.save();
+      g.globalAlpha = fade * (1 - ring.t) * 0.9;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 3 + 3 * (1 - ring.t);
+      const r = ring.w * (0.35 + 0.35 * ease(ring.t));
+      g.beginPath();
+      g.arc(ring.x, ring.y, r, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
+    g.save();
+    g.globalAlpha = fade;
+    this._finger(x, y, cell * 0.95, press);
+    g.restore();
+  }
+
+  /** 하얀 장갑 손가락 (끝이 x, y) — press 0~1 이면 살짝 눌리며 작아짐 */
+  _finger(x, y, s, press = 0) {
+    const { g } = this;
+    const fw = s * 0.24;
+    const fl = s * 0.5;
+    g.save();
+    g.translate(x + s * 0.05, y + s * 0.04 + press * s * 0.05);
+    g.rotate(-0.42);
+    g.scale(1 - press * 0.08, 1 - press * 0.08);
+    // 그림자
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    rr(g, -fw / 2 + s * 0.05, s * 0.06, fw, fl, fw / 2);
+    g.fill();
+    rr(g, -fw * 0.6 + s * 0.05, fl * 0.62 + s * 0.06, fw * 2.6, s * 0.48, s * 0.16);
+    g.fill();
+    g.lineWidth = Math.max(2, s * 0.045);
+    g.strokeStyle = '#2b2140';
+    g.fillStyle = '#ffffff';
+    // 손바닥
+    rr(g, -fw * 0.6, fl * 0.62, fw * 2.6, s * 0.48, s * 0.16);
+    g.fill();
+    g.stroke();
+    // 접은 손가락 셋
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.ellipse(fw * (0.78 + i * 0.62), fl * 0.7, fw * 0.36, fw * 0.42, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    // 엄지
+    g.beginPath();
+    g.ellipse(-fw * 0.62, fl * 0.98, fw * 0.32, fw * 0.55, -0.5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    // 집게손가락 (끝이 0,0)
+    rr(g, -fw / 2, 0, fw, fl + fw * 0.4, fw / 2);
+    g.fill();
+    g.stroke();
+    // 손톱 줄·빛
+    g.lineWidth = Math.max(1, s * 0.02);
+    g.beginPath();
+    g.moveTo(-fw * 0.25, fl * 0.42);
+    g.lineTo(fw * 0.25, fl * 0.42);
+    g.stroke();
+    g.fillStyle = 'rgba(160,170,210,0.35)';
+    rr(g, fw * 0.12, fw * 0.3, fw * 0.24, fl * 0.7, fw * 0.12);
+    g.fill();
+    g.restore();
   }
 
   /** 🥁 시작 전 「3 · 2 · 1」 — 한 박마다 하나씩 + 똑딱 소리, 다음 박에 첫 탭 (보는 사람이 첫 박을 맞추게) */
