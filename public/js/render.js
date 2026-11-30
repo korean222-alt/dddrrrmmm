@@ -34,6 +34,8 @@ export const NOTE_PALETTES = {
   cyber: { name: '⚡ 사이버', shop: true, fx: { tex: 'cyber', trail: '0,240,255', trail2: '255,40,220', aura: '0,240,255', spark: '#E8FFFF', glitch: true }, c: [['#00F0FF', '#B8FCFF', '#007A8A'], ['#FF2BD6', '#FFB8F2', '#8A0072'], ['#C6FF00', '#F0FFB0', '#6A8A00'], ['#8C5CFF', '#D8CCFF', '#3A1FA8'], ['#00FF9C', '#B0FFDD', '#00A365']] },
   gold: { name: '👑 황금', shop: true, fx: { tex: 'gold', trail: '255,200,60', aura: '255,210,80', spark: '#FFFDE0', big: true }, c: [['#FFC83D', '#FFF1B8', '#B07A00'], ['#FFD75A', '#FFF6CC', '#B8860B'], ['#FFE07A', '#FFF8D6', '#B89520'], ['#F2B84A', '#FFE9BF', '#A8701E'], ['#D9B45A', '#F7EBC7', '#8C6C1E']] },
   // 🥇 시즌 1 한정 (2026-11-23): 남색 바탕에 금빛 「1」 을 크게 새김, 금빛 꼬리 (shop.js LIMITED — 시즌 1 동안만 팖)
+  // 💎 시즌 2 한정 (2026-11-30): 얼음빛 다이아 면(빛 깎은 조각) 위에 하얀 「2」, 하늘색 꼬리
+  s2: { name: '💎 시즌 2', set: true, fx: { tex: 's2', trail: '150,225,255', aura: '170,235,255', spark: '#FFFFFF', big: true }, c: [['#3A7BD5', '#BFE9FF', '#123A7A'], ['#3A7BD5', '#BFE9FF', '#123A7A'], ['#4A8BE5', '#CFF0FF', '#164488'], ['#3A7BD5', '#BFE9FF', '#123A7A'], ['#3A7BD5', '#BFE9FF', '#123A7A']] },
   s1: { name: '🥇 시즌 1', set: true, fx: { tex: 's1', trail: '255,205,70', aura: '255,215,90', spark: '#FFF6C8', big: true }, c: [['#2B3A8C', '#8FA2FF', '#121A4A'], ['#2B3A8C', '#8FA2FF', '#121A4A'], ['#33459E', '#A3B3FF', '#16205A'], ['#2B3A8C', '#8FA2FF', '#121A4A'], ['#2B3A8C', '#8FA2FF', '#121A4A']] },
   galaxy: { name: '🌌 은하수', shop: true, fx: { tex: 'galaxy', trail: 'rainbow', aura: '180,120,255', spark: '#FFFFFF', big: true }, c: [['#B26BFF', '#E6D0FF', '#6A22C2'], ['#4FD8FF', '#CFF5FF', '#1688B0'], ['#FF7AD9', '#FFD3F2', '#B8338F'], ['#7C8CFF', '#D9DEFF', '#3B46C2'], ['#5CFFC8', '#CCFFEE', '#1FA67A']] },
 };
@@ -171,6 +173,7 @@ export class Renderer {
     // 🎤 라이브 스테이지 세트: 배경을 '단계별'로 둔 사람은 세트 무대가 깔림
     if (!pick && !this.plainStudio && this.uiStyle === 'live') pick = 'livestage';
     if (!this.plainStudio && this.uiStyle === 's1') pick = 's1stage'; // 🥇 시즌 1 세트 무대
+    if (!this.plainStudio && this.uiStyle === 's2') pick = 's2stage'; // 💎 시즌 2 세트 무대
     // 같은 맵 키여도 사진·밝기가 바뀌었으면 배경을 다시 그림
     const pk = pick === 'photo' ? `${this.bgPhoto && this.bgPhoto.src}|${this.photoDim}` : '';
     if (pk !== this._photoKey) {
@@ -2675,6 +2678,31 @@ function skinTexture(src, tex, lane) {
     g.strokeText('1', W / 2, H * 0.53);
     g.fillStyle = gold;
     g.fillText('1', W / 2, H * 0.53);
+  } else if (tex === 's2') {
+    // 얼음빛 다이아: 하늘 → 파랑 바탕 + 빛 깎은 면(삼각 조각) + 가운데 하얀 「2」 (남색 테두리)
+    lin([[0, 'rgba(200,240,255,0.95)'], [0.45, 'rgba(90,170,240,0.95)'], [1, 'rgba(20,60,150,0.97)']], 0, 0, W * 0.6, H);
+    for (let i = 0; i < 7; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.08 + rnd() * 0.22})`;
+      g.beginPath();
+      g.moveTo(rnd() * W, rnd() * H);
+      g.lineTo(rnd() * W, rnd() * H);
+      g.lineTo(rnd() * W, rnd() * H);
+      g.fill();
+    }
+    const fs = Math.round(H * 0.84);
+    g.font = `900 ${fs}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const ice = g.createLinearGradient(0, H * 0.1, 0, H * 0.9);
+    ice.addColorStop(0, '#FFFFFF');
+    ice.addColorStop(0.5, '#E6F7FF');
+    ice.addColorStop(1, '#9FDCFF');
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(2, fs * 0.14);
+    g.strokeStyle = 'rgba(10,30,90,0.95)';
+    g.strokeText('2', W / 2, H * 0.53);
+    g.fillStyle = ice;
+    g.fillText('2', W / 2, H * 0.53);
   } else if (tex === 'cyber') {
     lin([[0, 'rgba(10,10,30,0.75)'], [1, 'rgba(10,10,30,0.85)']]);
     g.globalCompositeOperation = 'source-atop';
@@ -2696,10 +2724,10 @@ function skinTexture(src, tex, lane) {
   g.fillStyle = sh;
   g.fillRect(0, 0, W, H);
   // 테두리 빛 (사이버·은하수)
-  if (tex === 'cyber' || tex === 'galaxy' || tex === 'gold' || tex === 's1') {
+  if (tex === 'cyber' || tex === 'galaxy' || tex === 'gold' || tex === 's1' || tex === 's2') {
     g.globalCompositeOperation = 'source-over';
     g.save();
-    g.shadowColor = tex === 'cyber' ? (lane % 2 ? '#FF2BD6' : '#00F0FF') : tex === 'gold' || tex === 's1' ? '#FFE27A' : '#D9A8FF';
+    g.shadowColor = tex === 'cyber' ? (lane % 2 ? '#FF2BD6' : '#00F0FF') : tex === 'gold' || tex === 's1' ? '#FFE27A' : tex === 's2' ? '#A8E6FF' : '#D9A8FF';
     g.shadowBlur = H * 0.08; // 테두리 빛은 콩 바로 둘레만
     g.globalCompositeOperation = 'destination-over';
     g.drawImage(src, 0, 0);

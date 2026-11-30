@@ -6820,6 +6820,59 @@ class PadGame {
 return { PADS, PAD_SONGS, PAD_DIFFS, PAD_COLS, PAD_SEG_BARS, melodyGaps, padChart, PAD_STAGES, padStageChart, padStars, padGrade, PAD_MISS_SEC, PAD_SCORE_BASE, PAD_SLOT0, PAD_SLOT_MAX, PAD_MIN_TAP_MS, padRecMs, padScoreOf, padRecOfScore, padSlot, isPadSlot, padKey, padStage, padRecText, padBetter, checkPadRun, PIPS, drawShape, PadGame };
 })();
 
+// ---- season.js ----
+const __m_season = (() => {
+// 🏛 시즌 · 명예의 전당 (브라우저와 서버가 같이 씀)
+//   시즌마다 '단계 총합'(1~LAST_LEVEL_ID 단계 최고점 합)과 '무제한 총합'(무제한 판들의 점수 합) 두 랭킹.
+//   시즌이 끝나면 두 랭킹의 1·2·3등이 명예의 전당(hall)에 영원히 남고, 그 사람은 프로필 사진을 올릴 수 있음.
+//   시즌 1 = 처음 ~ 2026-11-26 23:59:59 (한국 시간, 인스타 DM 금지 마지막 날) / 시즌 2 = 11-27 ~ 12-17 (2026-11-27 사용자 '일단 17일쯤')
+//   시즌 1 점수 = 지금까지의 최고 기록(scores), 시즌 2 부터는 그 시즌에 친 기록만(season_scores)
+
+const SEASONS = [
+  { n: 1, end: Date.UTC(2026, 10, 26, 14, 59, 59, 999) },
+  // 시즌 2 = 11-27 ~ 12-17 23:59:59 (한국, 2026-11-27 사용자 '일단 17일쯤') — 지나면 서버가 위 100명 보상 + 시즌 3 시작
+  { n: 2, end: Date.UTC(2026, 11, 17, 14, 59, 59, 999) },
+  { n: 3, end: null },
+];
+const HALL_BOARDS = ['stage', 'endless', 'tiles'];
+const BOARD_LABEL = { stage: '🎵 단계 총합', endless: '💎 무제한 총합', tiles: '🎹 타일 총합' };
+/** 그 시즌의 명예의 전당 판: 시즌 1 = 드럼(단계·무제한), 시즌 2 부터 = 🎹 피아노 타일 총합 (드럼은 랭킹 없음, 2026-11-26 사용자) */
+const hallBoardsOf = (n) => (Number(n) === 1 ? ['stage', 'endless'] : ['tiles']);
+/** 프로필 사진 (data URL) 최대 길이 — 160px 정사각 JPEG 면 보통 10~20KB */
+const HALL_IMAGE_MAX = 60000;
+
+/** 그 시각의 시즌 { n, start, end } */
+function seasonAt(t = Date.now()) {
+  let start = 0;
+  for (const s of SEASONS) {
+    if (s.end == null || t <= s.end) return { n: s.n, start, end: s.end };
+    start = s.end + 1;
+  }
+  const last = SEASONS[SEASONS.length - 1];
+  return { n: last.n, start, end: last.end };
+}
+/** 이미 끝난 시즌 번호들 */
+const endedSeasons = (t = Date.now()) => SEASONS.filter((s) => s.end != null && t > s.end).map((s) => s.n);
+
+/** '3일 뒤 시즌 1이 끝나요' 같은 안내 (한국 날짜 기준) */
+function seasonLeftText(t = Date.now()) {
+  const s = seasonAt(t);
+  if (s.end == null) return `🏆 시즌 ${s.n} 진행 중`;
+  const day = (ms) => Math.floor((ms + 9 * 3600e3) / 86400e3); // 한국 날짜 번호
+  const d = day(s.end) - day(t);
+  const ga = [2, 4, 5, 9].includes(s.n % 10) ? '가' : '이'; // 시즌 1이 · 시즌 2가
+  if (d <= 0) return `⏰ 오늘 밤 11시 59분에 시즌 ${s.n}${ga} 끝나요!`;
+  if (d === 1) return `⏰ 내일 밤 11시 59분에 시즌 ${s.n}${ga} 끝나요!`;
+  return `🏆 ${d}일 뒤 시즌 ${s.n}${ga} 종료돼요`;
+}
+
+/** 사진 data URL 검사 */
+const cleanHallImage = (v) =>
+  typeof v === 'string' && v.length <= HALL_IMAGE_MAX && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
+
+return { SEASONS, HALL_BOARDS, BOARD_LABEL, hallBoardsOf, HALL_IMAGE_MAX, seasonAt, endedSeasons, seasonLeftText, cleanHallImage };
+})();
+
 // ---- shop.js ----
 const __m_shop = (() => {
 // 🛒 상점 (2026-11-22): 코인으로 꾸미기를 삼. 서버(handler)와 폰(main)이 같은 가격표를 씀
@@ -6828,6 +6881,8 @@ const __m_shop = (() => {
 //   콩 스킨 = 색 + 질감 + 꼬리·반짝이 효과(render.js NOTE_PALETTES fx), 배경 = 새 그림(themes.js img), 드럼 = 새 마감(themes.js SHOP_KITS)
 
 //   id = 'bg:sakura' · 'kit:goldkit' · 'notes:flame' · 'bg:photo' · 'ui:live'(화면 스타일 세트) (설정 → 꾸미기의 decoOwned 와 같은 모양)
+
+const { SEASONS } = __m_season;
 
 /** 맵 8개 (배경·드럼 세트로 고를 수 있는 것, 무료) */
 const DECO_THEMES = ['sunset', 'city', 'hall', 'void', 'lava', 'aurora', 'xmas', 'space'];
@@ -6840,6 +6895,8 @@ const SHOP_ITEMS = [
   ['ui:live', 25000, 'epic'],
   // 🥇 시즌 1 한정 세트 (2026-11-23 사용자 '시즌1 때만, 1 을 강조, 세트로, 1111') = 금빛 「1」 콩 + 시즌 1 무대 + 황금 드럼. 시즌 1 끝나면 못 삼(LIMITED)
   ['ui:s1', 1111, 'limited'], // 11-24 사용자: 등급 「한정」, 11/27 까지 팖
+  // 💎 시즌 2 한정 세트 (2026-11-30 사용자 '시즌2 한정 스킨, 2222 · 다이아 2') = 다이아 「2」 콩 + 시즌 2 무대 + 크리스탈 드럼 · 타일 무늬. 시즌 2 끝(12-17)까지
+  ['ui:s2', 2222, 'limited'],
   // 2026-11-24 사용자: 레어 5천 · 에픽 1만 · 전설 4만 (시즌 1 세트·라이브 세트만 따로)
   ['notes:galaxy', 40000, 'legend'],
   ['notes:gold', 40000, 'legend'],
@@ -6860,7 +6917,9 @@ const SHOP_ITEMS = [
 /** 기간 한정: 이 시각(ms)이 지나면 못 삼 (산 사람은 계속 씀) */
 //   🥇 시즌 1 세트: 11-24 사용자 '27일까지' → 11/27 23:59:59 KST (시즌 1 은 11/26 끝)
 const S1_SALE_END = Date.UTC(2026, 10, 27, 14, 59, 59);
-const LIMITED = { 'ui:s1': S1_SALE_END };
+//   💎 시즌 2 세트: 시즌 2 끝(season.js SEASONS[1].end, 12/17 23:59:59 KST) 까지 — 시즌 날짜를 바꾸면 같이 바뀜
+const S2_SALE_END = SEASONS[1].end;
+const LIMITED = { 'ui:s1': S1_SALE_END, 'ui:s2': S2_SALE_END };
 /** 지금 살 수 있나 (한정 물건 기간 확인) */
 /** 판매 끝 (산 사람은 계속 씀): 📷 내 사진 — 2026-11-27 사용자 '내 사진 넣기 스킨 빼고' */
 const RETIRED = new Set(['bg:photo']);
@@ -6900,7 +6959,7 @@ function cleanOwned(list) {
 }
 
 /** 💎 코인 말고 다이아도 같이 내야 하는 것 (2026-11-27 사용자 '라이브 세트는 다이아 3개도') */
-const SHOP_GEMS = { 'ui:live': 3 };
+const SHOP_GEMS = { 'ui:live': 3, 'ui:s2': 2 };
 const gemPriceOf = (id) => SHOP_GEMS[id] || 0;
 
 /**
@@ -6953,7 +7012,7 @@ function seasonRewards(boards) {
   return [...best.values()];
 }
 
-return { DECO_THEMES, NOTE_FREE, SHOP_ITEMS, S1_SALE_END, LIMITED, RETIRED, onSale, RARITY, RARITY_NAME, priceOf, legacyPrice, legacyRefund, cleanOwned, SHOP_GEMS, gemPriceOf, buyItem, seasonReward, seasonRewards };
+return { DECO_THEMES, NOTE_FREE, SHOP_ITEMS, S1_SALE_END, S2_SALE_END, LIMITED, RETIRED, onSale, RARITY, RARITY_NAME, priceOf, legacyPrice, legacyRefund, cleanOwned, SHOP_GEMS, gemPriceOf, buyItem, seasonReward, seasonRewards };
 })();
 
 // ---- mascot.js ----
@@ -8409,6 +8468,41 @@ const THEMES = {
       cym: 'gold',
     },
   },
+  // 💎 시즌 2 세트 무대 (2026-11-30, ElevenLabs 그림 assets/bg/s2stage.webp — 밤 공연장 그랜드 피아노 위 다이아 「2」). 따로 안 팖: 세트(ui:s2)를 끼면 깔림
+  s2stage: {
+    key: 's2stage',
+    name: '시즌 2 무대',
+    icon: 'spot',
+    shop: true,
+    img: 'assets/bg/s2stage.webp',
+    imgDim: 0.3,
+    sky: ['#050A20', '#0E1A48', '#2A4A9A'],
+    ground: ['#0A1236', '#04071A'],
+    glow: '150,220,255',
+    hot: '190,240,255',
+    laneBase: 'rgba(8,14,44,0.45)',
+    laneTint: 0.85,
+    rail: null,
+    beat: '190,235,255',
+    fog: '0,0,0',
+    fogA: 0.15,
+    spots: ['170,230,255', '255,255,255', '140,160,255', '200,170,255'],
+    particle: 'neon',
+    kit: {
+      shell: ['#FFFFFF', '#BFEFFF', '#5AA8D6'],
+      finish: 'sparkle',
+      sparkle: '#FFFFFF',
+      snare: ['#FFFFFF', '#D8F4FF', '#7FBCE0'],
+      snareFinish: 'metal',
+      hoop: ['#FFFFFF', '#DDEFFA', '#8AB4CF'],
+      inlay: '#7FD8FF',
+      hw: 'chrome',
+      head: '#FFFFFF',
+      emblem: '#7FD8FF',
+      emblemText: '#2F7FB0',
+      cym: 'silver',
+    },
+  },
   // 🛒 상점 전용 배경 (2026-11-22, ElevenLabs 그림 assets/bg/abyss.webp). 사진 배경처럼 그림을 깔고 길은 반투명
   abyss: {
     key: 'abyss',
@@ -9740,6 +9834,8 @@ const NOTE_PALETTES = {
   cyber: { name: '⚡ 사이버', shop: true, fx: { tex: 'cyber', trail: '0,240,255', trail2: '255,40,220', aura: '0,240,255', spark: '#E8FFFF', glitch: true }, c: [['#00F0FF', '#B8FCFF', '#007A8A'], ['#FF2BD6', '#FFB8F2', '#8A0072'], ['#C6FF00', '#F0FFB0', '#6A8A00'], ['#8C5CFF', '#D8CCFF', '#3A1FA8'], ['#00FF9C', '#B0FFDD', '#00A365']] },
   gold: { name: '👑 황금', shop: true, fx: { tex: 'gold', trail: '255,200,60', aura: '255,210,80', spark: '#FFFDE0', big: true }, c: [['#FFC83D', '#FFF1B8', '#B07A00'], ['#FFD75A', '#FFF6CC', '#B8860B'], ['#FFE07A', '#FFF8D6', '#B89520'], ['#F2B84A', '#FFE9BF', '#A8701E'], ['#D9B45A', '#F7EBC7', '#8C6C1E']] },
   // 🥇 시즌 1 한정 (2026-11-23): 남색 바탕에 금빛 「1」 을 크게 새김, 금빛 꼬리 (shop.js LIMITED — 시즌 1 동안만 팖)
+  // 💎 시즌 2 한정 (2026-11-30): 얼음빛 다이아 면(빛 깎은 조각) 위에 하얀 「2」, 하늘색 꼬리
+  s2: { name: '💎 시즌 2', set: true, fx: { tex: 's2', trail: '150,225,255', aura: '170,235,255', spark: '#FFFFFF', big: true }, c: [['#3A7BD5', '#BFE9FF', '#123A7A'], ['#3A7BD5', '#BFE9FF', '#123A7A'], ['#4A8BE5', '#CFF0FF', '#164488'], ['#3A7BD5', '#BFE9FF', '#123A7A'], ['#3A7BD5', '#BFE9FF', '#123A7A']] },
   s1: { name: '🥇 시즌 1', set: true, fx: { tex: 's1', trail: '255,205,70', aura: '255,215,90', spark: '#FFF6C8', big: true }, c: [['#2B3A8C', '#8FA2FF', '#121A4A'], ['#2B3A8C', '#8FA2FF', '#121A4A'], ['#33459E', '#A3B3FF', '#16205A'], ['#2B3A8C', '#8FA2FF', '#121A4A'], ['#2B3A8C', '#8FA2FF', '#121A4A']] },
   galaxy: { name: '🌌 은하수', shop: true, fx: { tex: 'galaxy', trail: 'rainbow', aura: '180,120,255', spark: '#FFFFFF', big: true }, c: [['#B26BFF', '#E6D0FF', '#6A22C2'], ['#4FD8FF', '#CFF5FF', '#1688B0'], ['#FF7AD9', '#FFD3F2', '#B8338F'], ['#7C8CFF', '#D9DEFF', '#3B46C2'], ['#5CFFC8', '#CCFFEE', '#1FA67A']] },
 };
@@ -9877,6 +9973,7 @@ class Renderer {
     // 🎤 라이브 스테이지 세트: 배경을 '단계별'로 둔 사람은 세트 무대가 깔림
     if (!pick && !this.plainStudio && this.uiStyle === 'live') pick = 'livestage';
     if (!this.plainStudio && this.uiStyle === 's1') pick = 's1stage'; // 🥇 시즌 1 세트 무대
+    if (!this.plainStudio && this.uiStyle === 's2') pick = 's2stage'; // 💎 시즌 2 세트 무대
     // 같은 맵 키여도 사진·밝기가 바뀌었으면 배경을 다시 그림
     const pk = pick === 'photo' ? `${this.bgPhoto && this.bgPhoto.src}|${this.photoDim}` : '';
     if (pk !== this._photoKey) {
@@ -12381,6 +12478,31 @@ function skinTexture(src, tex, lane) {
     g.strokeText('1', W / 2, H * 0.53);
     g.fillStyle = gold;
     g.fillText('1', W / 2, H * 0.53);
+  } else if (tex === 's2') {
+    // 얼음빛 다이아: 하늘 → 파랑 바탕 + 빛 깎은 면(삼각 조각) + 가운데 하얀 「2」 (남색 테두리)
+    lin([[0, 'rgba(200,240,255,0.95)'], [0.45, 'rgba(90,170,240,0.95)'], [1, 'rgba(20,60,150,0.97)']], 0, 0, W * 0.6, H);
+    for (let i = 0; i < 7; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.08 + rnd() * 0.22})`;
+      g.beginPath();
+      g.moveTo(rnd() * W, rnd() * H);
+      g.lineTo(rnd() * W, rnd() * H);
+      g.lineTo(rnd() * W, rnd() * H);
+      g.fill();
+    }
+    const fs = Math.round(H * 0.84);
+    g.font = `900 ${fs}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const ice = g.createLinearGradient(0, H * 0.1, 0, H * 0.9);
+    ice.addColorStop(0, '#FFFFFF');
+    ice.addColorStop(0.5, '#E6F7FF');
+    ice.addColorStop(1, '#9FDCFF');
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(2, fs * 0.14);
+    g.strokeStyle = 'rgba(10,30,90,0.95)';
+    g.strokeText('2', W / 2, H * 0.53);
+    g.fillStyle = ice;
+    g.fillText('2', W / 2, H * 0.53);
   } else if (tex === 'cyber') {
     lin([[0, 'rgba(10,10,30,0.75)'], [1, 'rgba(10,10,30,0.85)']]);
     g.globalCompositeOperation = 'source-atop';
@@ -12402,10 +12524,10 @@ function skinTexture(src, tex, lane) {
   g.fillStyle = sh;
   g.fillRect(0, 0, W, H);
   // 테두리 빛 (사이버·은하수)
-  if (tex === 'cyber' || tex === 'galaxy' || tex === 'gold' || tex === 's1') {
+  if (tex === 'cyber' || tex === 'galaxy' || tex === 'gold' || tex === 's1' || tex === 's2') {
     g.globalCompositeOperation = 'source-over';
     g.save();
-    g.shadowColor = tex === 'cyber' ? (lane % 2 ? '#FF2BD6' : '#00F0FF') : tex === 'gold' || tex === 's1' ? '#FFE27A' : '#D9A8FF';
+    g.shadowColor = tex === 'cyber' ? (lane % 2 ? '#FF2BD6' : '#00F0FF') : tex === 'gold' || tex === 's1' ? '#FFE27A' : tex === 's2' ? '#A8E6FF' : '#D9A8FF';
     g.shadowBlur = H * 0.08; // 테두리 빛은 콩 바로 둘레만
     g.globalCompositeOperation = 'destination-over';
     g.drawImage(src, 0, 0);
@@ -13226,6 +13348,9 @@ function judgeTheme(key, palette) {
   switch (key) {
     case 'live':
       return { ...base, perfect: ['#ff6fd8', '#ffb3e6', '#ffe86b', '#8ff6ff', '#b58cff'], great: ['#ff9fe3', '#ff6fc8', '#ff9fe3'], good: ['#9fe8ff', '#5cc8ff', '#9fe8ff'], shadow: 'rgba(255,150,240,0.95)', gloss: 0.55, italic: true, fx: 'streak', combo: 'live' };
+    case 's2':
+      // 💎 시즌 2: 하얀 → 얼음 하늘 → 파랑 → 연보라 (다이아 빛)
+      return { ...base, perfect: ['#ffffff', '#bff0ff', '#5cc0ff', '#8fa8ff', '#d8c8ff'], great: ['#d6f4ff', '#8fd6ff', '#6aa6ff'], good: ['#c8dcf0', '#94b4d8', '#7090c0'], stroke: '#0e2a6a', shadow: 'rgba(40,140,255,0.6)', glass: '180,235,255', gloss: 0.65, comboFill: '#d8f4ff' };
     case 's1':
       return { ...base, perfect: ['#fff6c8', '#ffd54a', '#e09a12', '#ffe680'], great: ['#c9d4ff', '#8fa2ff', '#5c6fe0'], good: ['#b8c2e8', '#8a97c8', '#6a76a8'], stroke: '#1b2560', shadow: 'rgba(20,28,90,0.55)', glass: '255,214,90', gloss: 0.6, comboFill: '#ffe27a' };
     case 'gold':
@@ -13759,6 +13884,7 @@ class TileGame {
   _accent(l) {
     const p = this.skin.palette;
     if (this.skin.key === 's1') return ['#ffd54a', '#fff2b0'];
+    if (this.skin.key === 's2') return ['#7fd8ff', '#e6f9ff'];
     if (this.skin.key === 'live') return [['#ff8ad8', '#7df2ff', '#b996ff', '#ffe27a'][l], '#ffffff'];
     if (!p || this.skin.key === 'mono') return [HOLD_BLUE, '#9be9ff'];
     if (this.skin.key === 'flame' || this.skin.key === 'fire') return ['#ff9a1f', '#ffe08a']; // 빨강은 놓친 타일 색이라 피함
@@ -15531,7 +15657,7 @@ function hudIcon(g, x, y, r, kind, on, kk) {
 }
 /**
  * 🎨 타일 스킨 (2026-11-27 사용자 '스킨은 타일을 좀 꾸며줘'): 바탕은 어두운 색(잘 보이게) + 스킨마다 무늬.
- *   key = 콩 스킨(NOTE_PALETTES 키) · 'live'·'s1' 세트 · 'basic'. pal = [main, light, dark] (그 줄 색)
+ *   key = 콩 스킨(NOTE_PALETTES 키) · 'live'·'s1'·'s2' 세트 · 'basic'. pal = [main, light, dark] (그 줄 색)
  */
 function paintTileSkin(g, w, h, key, pal, lane) {
   // 2026-11-27 사용자 '스킨들 너무 대충 꾸민 감, 특히 시즌 1 「1」 이 너무 구려' → 다시 그림:
@@ -15938,6 +16064,80 @@ function paintTileSkin(g, w, h, key, pal, lane) {
       finish('rgba(255,215,110,0)');
       break;
     }
+    case 's2': {
+      // 💎 시즌 2: 깊은 밤 파랑 + 얼음빛 가는 테 + 빛 깎은 다이아 속 「2」 (시즌 1 금메달과 짝)
+      vgrad([[0, '#1a3a8a'], [0.5, '#0b1a4a'], [1, '#040a22']]);
+      radial(w / 2, h * 0.55, m * 0.85, 'rgba(110,200,255,0.3)');
+      g.strokeStyle = 'rgba(180,235,255,0.7)';
+      g.lineWidth = 1;
+      g.strokeRect(5, 5, w - 10, h - 10);
+      // 눈송이처럼 작은 반짝이
+      for (let i = 0; i < 9; i++) {
+        g.fillStyle = `rgba(220,245,255,${0.3 + rnd() * 0.6})`;
+        g.beginPath();
+        g.arc(w * (0.1 + rnd() * 0.8), h * (0.08 + rnd() * 0.84), 0.5 + rnd() * 0.9, 0, Math.PI * 2);
+        g.fill();
+      }
+      const cx = w / 2;
+      const cy = h * 0.52;
+      const R = m * 0.34;
+      // 다이아 (위는 평평, 아래는 뾰족): 꼭짓점 = 윗면 왼·오 · 허리 왼·오 · 아래 끝
+      const tl = [cx - R * 0.55, cy - R * 0.62];
+      const tr = [cx + R * 0.55, cy - R * 0.62];
+      const ml = [cx - R, cy - R * 0.12];
+      const mr = [cx + R, cy - R * 0.12];
+      const bt = [cx, cy + R * 0.95];
+      const poly = (pts, fill) => {
+        g.fillStyle = fill;
+        g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]);
+        for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
+        g.closePath();
+        g.fill();
+      };
+      g.save();
+      g.shadowColor = 'rgba(120,210,255,0.85)';
+      g.shadowBlur = 12;
+      poly([tl, tr, mr, bt, ml], '#5cb8f0');
+      g.restore();
+      // 면: 윗면(밝게) · 왼·오 어깨 · 아래 왼·오 (조금씩 다른 파랑)
+      const mid = [cx, cy - R * 0.12];
+      poly([tl, tr, [cx + R * 0.35, cy - R * 0.12], [cx - R * 0.35, cy - R * 0.12]], '#dff6ff');
+      poly([tl, [cx - R * 0.35, cy - R * 0.12], ml], '#a8e2ff');
+      poly([tr, mr, [cx + R * 0.35, cy - R * 0.12]], '#86cdf5');
+      poly([ml, mid, bt], '#3f9ce0');
+      poly([mid, mr, bt], '#2a78c8');
+      poly([[cx - R * 0.35, cy - R * 0.12], [cx + R * 0.35, cy - R * 0.12], bt], 'rgba(120,200,255,0.55)');
+      g.strokeStyle = 'rgba(255,255,255,0.75)';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(tl[0], tl[1]);
+      g.lineTo(tr[0], tr[1]);
+      g.lineTo(mr[0], mr[1]);
+      g.lineTo(bt[0], bt[1]);
+      g.lineTo(ml[0], ml[1]);
+      g.closePath();
+      g.moveTo(ml[0], ml[1]);
+      g.lineTo(mr[0], mr[1]);
+      g.stroke();
+      // 「2」 (하얀 글자, 남색 테두리) — 다이아 가운데
+      g.font = `700 ${Math.round(R * 1.0)}px Georgia, 'Times New Roman', serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = Math.max(1.5, R * 0.12);
+      g.strokeStyle = 'rgba(10,30,90,0.9)';
+      g.strokeText('2', cx, cy + R * 0.02);
+      g.fillStyle = '#ffffff';
+      g.fillText('2', cx, cy + R * 0.02);
+      g.font = `600 ${Math.max(7, Math.round(m * 0.085))}px ${DISP}`;
+      g.fillStyle = 'rgba(200,238,255,0.9)';
+      g.fillText('SEASON', cx, cy + R * 1.42);
+      glint(cx + R * 0.62, cy - R * 0.7, m * 0.055, '#ffffff');
+      glint(cx - R * 0.8, cy + R * 0.35, m * 0.035, '#d8f4ff');
+      finish('rgba(180,235,255,0)');
+      break;
+    }
     case 'live': {
       vgrad([[0, '#262a58'], [0.5, '#0e1026'], [1, '#04050c']]);
       // 위에서 내려오는 무대 조명 두 줄기
@@ -16182,7 +16382,7 @@ async function startShopPreview(cv, { bg, kit, notes, ui, photo }) {
   r.quality = 2;
   r.bgPick = bg && bg !== 'auto' ? bg : null;
   r.kitPick = kit && kit !== 'auto' ? kit : null;
-  r.uiStyle = ui === 'live' || ui === 's1' ? ui : null;
+  r.uiStyle = ui === 'live' || ui === 's1' || ui === 's2' ? ui : null;
   if (bg === 'photo') {
     r.bgPhoto = photo || samplePhoto();
     r.photoDim = 0.35;
@@ -20108,59 +20308,6 @@ function coinsResult(data) {
 return { coinsInit, setCoinAccount, coinTotal, gemTotal, addRunCoins, takeCoins, addServerCoins, coinsResult };
 })();
 
-// ---- season.js ----
-const __m_season = (() => {
-// 🏛 시즌 · 명예의 전당 (브라우저와 서버가 같이 씀)
-//   시즌마다 '단계 총합'(1~LAST_LEVEL_ID 단계 최고점 합)과 '무제한 총합'(무제한 판들의 점수 합) 두 랭킹.
-//   시즌이 끝나면 두 랭킹의 1·2·3등이 명예의 전당(hall)에 영원히 남고, 그 사람은 프로필 사진을 올릴 수 있음.
-//   시즌 1 = 처음 ~ 2026-11-26 23:59:59 (한국 시간, 인스타 DM 금지 마지막 날) / 시즌 2 = 11-27 ~ 12-17 (2026-11-27 사용자 '일단 17일쯤')
-//   시즌 1 점수 = 지금까지의 최고 기록(scores), 시즌 2 부터는 그 시즌에 친 기록만(season_scores)
-
-const SEASONS = [
-  { n: 1, end: Date.UTC(2026, 10, 26, 14, 59, 59, 999) },
-  // 시즌 2 = 11-27 ~ 12-17 23:59:59 (한국, 2026-11-27 사용자 '일단 17일쯤') — 지나면 서버가 위 100명 보상 + 시즌 3 시작
-  { n: 2, end: Date.UTC(2026, 11, 17, 14, 59, 59, 999) },
-  { n: 3, end: null },
-];
-const HALL_BOARDS = ['stage', 'endless', 'tiles'];
-const BOARD_LABEL = { stage: '🎵 단계 총합', endless: '💎 무제한 총합', tiles: '🎹 타일 총합' };
-/** 그 시즌의 명예의 전당 판: 시즌 1 = 드럼(단계·무제한), 시즌 2 부터 = 🎹 피아노 타일 총합 (드럼은 랭킹 없음, 2026-11-26 사용자) */
-const hallBoardsOf = (n) => (Number(n) === 1 ? ['stage', 'endless'] : ['tiles']);
-/** 프로필 사진 (data URL) 최대 길이 — 160px 정사각 JPEG 면 보통 10~20KB */
-const HALL_IMAGE_MAX = 60000;
-
-/** 그 시각의 시즌 { n, start, end } */
-function seasonAt(t = Date.now()) {
-  let start = 0;
-  for (const s of SEASONS) {
-    if (s.end == null || t <= s.end) return { n: s.n, start, end: s.end };
-    start = s.end + 1;
-  }
-  const last = SEASONS[SEASONS.length - 1];
-  return { n: last.n, start, end: last.end };
-}
-/** 이미 끝난 시즌 번호들 */
-const endedSeasons = (t = Date.now()) => SEASONS.filter((s) => s.end != null && t > s.end).map((s) => s.n);
-
-/** '3일 뒤 시즌 1이 끝나요' 같은 안내 (한국 날짜 기준) */
-function seasonLeftText(t = Date.now()) {
-  const s = seasonAt(t);
-  if (s.end == null) return `🏆 시즌 ${s.n} 진행 중`;
-  const day = (ms) => Math.floor((ms + 9 * 3600e3) / 86400e3); // 한국 날짜 번호
-  const d = day(s.end) - day(t);
-  const ga = [2, 4, 5, 9].includes(s.n % 10) ? '가' : '이'; // 시즌 1이 · 시즌 2가
-  if (d <= 0) return `⏰ 오늘 밤 11시 59분에 시즌 ${s.n}${ga} 끝나요!`;
-  if (d === 1) return `⏰ 내일 밤 11시 59분에 시즌 ${s.n}${ga} 끝나요!`;
-  return `🏆 ${d}일 뒤 시즌 ${s.n}${ga} 종료돼요`;
-}
-
-/** 사진 data URL 검사 */
-const cleanHallImage = (v) =>
-  typeof v === 'string' && v.length <= HALL_IMAGE_MAX && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
-
-return { SEASONS, HALL_BOARDS, BOARD_LABEL, hallBoardsOf, HALL_IMAGE_MAX, seasonAt, endedSeasons, seasonLeftText, cleanHallImage };
-})();
-
 // ---- offrec.js ----
 const __m_offrec = (() => {
 // 📴 서버 없을 때 친 판의 최고 기록 (2026-11-22, D1 하루 한도가 차서 랭킹이 안 올라가던 날)
@@ -22632,6 +22779,17 @@ const __m_news = (() => {
 
 const NEWS = [
   {
+    id: '2026-11-30a',
+    date: '11월 30일',
+    title: '🎲 미니게임 「쿵짝 패드」 · 💎 시즌 2 한정 세트',
+    items: [
+      '<b>🎲 미니게임 「쿵짝 패드」</b> 오픈! 게임 시작 → 맨 아래 <b>미니게임</b> — 위 주사위의 <b>눈 개수만큼</b> 같은 색 패드를 톡톡',
+      '<b>🏆 랭킹전</b> 12스테이지 · 기록 = <b>걸린 시간 + 헛침 1번당 2초</b>, 짧을수록 1등! 스테이지별·<b>패드 총합</b> 랭킹',
+      '<b>🎵 연습</b>에선 노래 6곡을 내 속도로 쳐요 (랭킹 없음)',
+      '<b>💎 시즌 2 한정 세트</b> — 다이아 「2」 콩 + 시즌 2 무대 + 크리스탈 드럼 + 🎹 다이아 타일 · <b>2,222코인 + 💎 2개</b>, <b>12월 17일까지만</b> 팔아요',
+    ],
+  },
+  {
     id: '2026-11-28j',
     date: '11월 28일',
     title: '🌸 신곡 「사계 – 봄」 · 🎻 더 웅장한 오케스트라 · 👥 친구 · 💬 채팅',
@@ -23562,6 +23720,7 @@ const PROF_BGS = [
   { id: 'abyss', name: '심해', img: 'assets/bg/abyss.webp', need: 'bg:abyss' },
   { id: 'live', name: '라이브 무대', img: 'assets/bg/livestage.webp', need: 'ui:live' },
   { id: 's1', name: '시즌 1 무대', img: 'assets/bg/s1stage.webp', need: 'ui:s1' },
+  { id: 's2', name: '시즌 2 무대', img: 'assets/bg/s2stage.webp', need: 'ui:s2' },
 ];
 const PROF_BG = Object.fromEntries(PROF_BGS.map((b) => [b.id, b]));
 const profBg = (id) => PROF_BG[id] || null;
@@ -26356,15 +26515,16 @@ function applyDeco() {
   const ui = decoPick('ui');
   const live = ui === 'live';
   const s1 = ui === 's1'; // 🥇 시즌 1 세트 = 금빛 「1」 콩 + 시즌 1 무대 + 황금 드럼 (2026-11-23)
-  const bg = live || s1 ? 'auto' : decoPick('bg');
-  const kit = live ? 'auto' : s1 ? 'goldkit' : decoPick('kit');
+  const s2 = ui === 's2'; // 💎 시즌 2 세트 = 다이아 「2」 콩 + 시즌 2 무대 + 크리스탈 드럼 (2026-11-30)
+  const bg = live || s1 || s2 ? 'auto' : decoPick('bg');
+  const kit = live ? 'auto' : s1 ? 'goldkit' : s2 ? 'crystal' : decoPick('kit');
   renderer.bgPick = bg !== 'auto' ? bg : null;
   renderer.kitPick = kit !== 'auto' ? kit : null;
   renderer.photoDim = s.photoDim ?? 0.4;
-  renderer.uiStyle = live ? 'live' : s1 ? 's1' : null;
+  renderer.uiStyle = live ? 'live' : s1 ? 's1' : s2 ? 's2' : null;
   document.documentElement.classList.toggle('ui-live', live); // 게임 위 정보 칸·결과 화면도 세트 모양
   audio.uiSet = live ? 'live' : null; // 세트 버튼 소리
-  applyNoteColors(renderer.plainStudio || live ? 'basic' : s1 ? 's1' : decoPick('notes'));
+  applyNoteColors(renderer.plainStudio || live ? 'basic' : s1 ? 's1' : s2 ? 's2' : decoPick('notes'));
 }
 // 2026-11-22 사용자: 설정의 꾸미기 칸은 없애고 상점 한 곳에서 (장착 중 표시 + 「보유」 탭)
 function renderDeco() {
@@ -26449,6 +26609,7 @@ function shopSwatch(type, key) {
     return type === 'kit' ? 'radial-gradient(circle at 35% 30%,#FFB27A,#E2562E 55%,#7A1E10)' : 'linear-gradient(#FF9A6B,#6A1B78)';
   }
   if (type === 'ui' && key === 's1') return 'radial-gradient(circle at 50% 40%,#FFF3B0,#FFD23F 30%,#2B3A8C 60%,#0C1036)';
+  if (type === 'ui' && key === 's2') return 'radial-gradient(circle at 50% 38%,#FFFFFF,#BFEFFF 22%,#3A7BD5 52%,#0A1236 78%)';
   if (type === 'ui') return 'linear-gradient(160deg,#1A1450 0%,#3A2A8A 45%,#FF8AD8 70%,#7DF2FF 100%)';
   if (type === 'notes') {
     const p = NOTE_PALETTES[key];
@@ -26474,7 +26635,7 @@ function shopSwatch(type, key) {
 }
 function shopName(type, key) {
   if (key === DECO_FREE[type]) return { ui: '기본 화면', notes: '기본 콩', bg: '기본 무대', kit: '기본 드럼' }[type];
-  if (type === 'ui') return key === 's1' ? '🥇 시즌 1 세트' : '🎤 라이브 세트';
+  if (type === 'ui') return key === 's1' ? '🥇 시즌 1 세트' : key === 's2' ? '💎 시즌 2 세트' : '🎤 라이브 세트';
   if (type === 'notes') return (NOTE_PALETTES[key] || {}).name || key;
   if (key === 'photo') return '📷 내 사진 배경';
   if (type === 'kit' && SHOP_KITS[key]) return SHOP_KITS[key].name;
@@ -26489,6 +26650,7 @@ const SHOP_DESC = {
   basic: '처음 화면 그대로예요 · 누르면 이 분야만 기본으로 돌아가요',
   free: '무료예요',
   s1: '11월 27일까지만 살 수 있어요 · 금빛 「1」 콩 + 시즌 1 무대 + 황금 드럼이 한 번에 · 그 뒤엔 다시는 안 팔아요',
+  s2: '시즌 2가 끝나는 12월 17일까지만 살 수 있어요 · 다이아 「2」 콩 + 시즌 2 무대 + 크리스탈 드럼 + 🎹 다이아 타일이 한 번에 · 그 뒤엔 다시는 안 팔아요',
 };
 const isBasicId = (id) => {
   const [type, key] = String(id || '').split(':');
@@ -26571,7 +26733,7 @@ function previewShop(id) {
   $('#shopitem-rar').textContent = basic || free ? '무료' : RARITY_NAME[rare] || '';
   $('#shopitem-rar').className = 'rar r-' + (rare || 'free');
   $('#shopitem-name').textContent = shopName(type, key);
-  $('#shopitem-desc').textContent = LIMITED[id] ? SHOP_DESC.s1 : basic ? SHOP_DESC.basic : free ? SHOP_DESC.free : key === 'photo' ? SHOP_DESC.photo : SHOP_DESC[type];
+  $('#shopitem-desc').textContent = LIMITED[id] ? SHOP_DESC[key] || SHOP_DESC.s1 : basic ? SHOP_DESC.basic : free ? SHOP_DESC.free : key === 'photo' ? SHOP_DESC.photo : SHOP_DESC[type];
   const b = $('#shopitem-buy');
   const using = own && decoPick(type) === key;
   if (own) {
@@ -26594,6 +26756,7 @@ function previewShop(id) {
   // 🎤 세트는 화면 전체가 바뀜: 세트 미리보기는 세트 무대·기본 콩으로 (장착한 배경·콩 스킨에 안 섞이게, 2026-11-22)
   if (type === 'ui' && key === 'live') Object.assign(pick, { bg: 'auto', kit: 'auto', notes: 'basic' });
   if (type === 'ui' && key === 's1') Object.assign(pick, { bg: 'auto', kit: 'goldkit', notes: 's1' });
+  if (type === 'ui' && key === 's2') Object.assign(pick, { bg: 'auto', kit: 'crystal', notes: 's2' });
   // 세트를 낀 채 다른 걸 미리보면 세트 빼고 (세트가 화면을 다 덮어서)
   if (type !== 'ui') pick.ui = 'basic';
   // 콩 스킨은 어두운 무대에서 (화려한 맵 위에선 잘 안 보임)
@@ -30704,12 +30867,13 @@ function padPick(o = {}) {
   const lv = getLevel(id);
   return { level: lv, chart: padChart(lv, diff), key: `${id}:${diff}`, name: `연습 · ${lv.name} · ${(PAD_DIFFS.find((d) => d.id === diff) || {}).name || ''}`, rank: null };
 }
+/** 🎬 쿵짝 패드 영상 찍기 (운영자 기기만 /?pad=okay) — 미니게임 자체는 2026-11-30 부터 모두에게 */
 function padOn() {
   return !!load('padPreview', false);
 }
 function refreshPadBtn() {
   const b = $('#mb-mini');
-  if (b) b.hidden = !padOn();
+  if (b) b.hidden = false;
 }
 /** 작은 주사위 그림 (눈 n개, 색 c = 0 쿵·1 짝·2 챙, null = 상아색) */
 const padDieHtml = (n, c = null, cls = '') => `<i class="pd pd${n} ${c == null ? 'ivory' : 'c' + c} ${cls}">${'<u></u>'.repeat(n)}</i>`;
@@ -31272,9 +31436,9 @@ function openModes() {
   const best = tileBests();
   const n = Object.values(best).filter((b) => b && b.laps >= 1).length;
   $('#mb-tiles-sub').textContent = n ? `★ 받은 곡 ${n}/${TILE_SONGS.length} · 바퀴마다 빨라져요` : '명곡을 타일로 · 바퀴마다 빨라져요';
-  // 🎲 미니게임 쿵짝 패드 (출시 전엔 운영자 기기만)
+  // 🎲 미니게임 쿵짝 패드 (2026-11-30 공개)
   refreshPadBtn();
-  if (padOn()) {
+  {
     const pb = load('padBest', {}) || {};
     const done = PAD_STAGES.filter((_, i) => pb[`st:${i}`]).length;
     $('#mb-pad-sub').textContent = done ? `스테이지 ${done}/${PAD_STAGES.length} 깸 · 시간 + 헛침으로 1등` : '주사위 눈만큼 톡톡 · 시간 + 헛침으로 1등';
@@ -31480,7 +31644,7 @@ const VS_LAPS = 3;
  *   배경은 늘 밝은 기본 (무대·사진 안 씀), 콩 스킨·세트 → 타일 무늬 (tilegame _paintTile) */
 function tileSkin(pick = null) {
   const ui = pick ? pick.ui : decoPick('ui');
-  const key = ui === 'live' ? 'live' : ui === 's1' ? 's1' : pick ? pick.notes : decoPick('notes');
+  const key = ui === 'live' || ui === 's1' || ui === 's2' ? ui : pick ? pick.notes : decoPick('notes');
   const np = NOTE_PALETTES[key] || {};
   return { key, palette: np.c || null, fx: np.fx || null };
 }
@@ -31949,7 +32113,10 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) tilePause();
+  if (!document.hidden) return;
+  tilePause();
+  // 🎲 쿵짝 패드: 앱을 내리면 시간이 계속 흐르지 않게 일시정지 (영상 찍기 자동 연주는 그대로)
+  if (pad.game && !pad.game.auto && pad.game.pause()) padLayers('pad-paused');
 });
 // 더보기 창: 무엇이든 누르면 창은 닫고 그걸 엶
 document.addEventListener(
@@ -33958,7 +34125,7 @@ async function boot() {
       toast('🖼 릴스 썸네일 칸이 켜졌어요 (영상 찍기 화면 맨 아래)', 3000);
     }, 300);
   }
-  // 🥁 쿵짝 패드 미리보기 (운영자 전용): /?pad=okay 면 이 기기에서만 첫 화면에 버튼, ?pad=off 면 끔
+  // 🎬 쿵짝 패드 영상 찍기 (운영자 전용): /?pad=okay 면 이 기기에서만 영상 찍기에 🎲, ?pad=off 면 끔 (미니게임은 모두에게)
   const padP = params.get('pad');
   if (padP === 'okay' || padP === 'off') {
     save('padPreview', padP === 'okay');
@@ -33968,7 +34135,7 @@ async function boot() {
       history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch {}
     if (padP === 'okay') setTimeout(() => openPad(), 300);
-    else setTimeout(() => toast('🥁 쿵짝 패드 미리보기를 껐어요', 2000), 300);
+    else setTimeout(() => toast('🎬 쿵짝 패드 영상 찍기를 껐어요', 2000), 300);
   }
   refreshPadBtn();
   // 🖐 터치 표시: /?touch=show 면 이 기기에서 게임 중 손가락이 닿은 자리·판정을 그림 (터치 씹힘 신고 때 화면 녹화로 보려고), ?touch=off 면 끔

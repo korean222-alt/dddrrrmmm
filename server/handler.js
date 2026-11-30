@@ -17,7 +17,7 @@ import { googleAuthUrl, googleUserId, googleHash } from './google.js';
 import { cleanMap, mapDifficulty, mapLevel } from '../public/js/usermap.js';
 import { buyItem, cleanOwned, legacyRefund, seasonRewards } from '../public/js/shop.js';
 import { seasonAt, endedSeasons, HALL_BOARDS, hallBoardsOf, cleanHallImage, SEASONS } from '../public/js/season.js';
-import { padStage, checkPadRun, padRecOfScore } from '../public/js/padgame.js';
+import { padStage, padKey, checkPadRun, padRecOfScore } from '../public/js/padgame.js';
 import { tileSong, tileSlot, tileClosed, checkTileRun, lapGrade, gradeLaps, TILE_SONGS, mapTileMax, isTileSlot, TILE_SLOT0, tileLap, lapStars } from '../public/js/tiles.js';
 import { applyS2, cleanCommunity, COMMUNITY_DEFAULT, s2Of } from '../public/js/quests.js';
 import { LEVELS, LAST_LEVEL_ID, getLevel, levelDuration, noteCount, maxScore, scoreBounds, gradeFor, COUNT_IN_BARS, barDur, ENDLESS_ID, ROUND_BARS, roundBpm, pointsFor, levelEndlessBase, LEVEL_ENDLESS_STEP, needsVerify, isClosed, diamondsFor } from '../public/js/charts.js';
@@ -2191,7 +2191,7 @@ export function createHandler(cfg, { store, meter = null }) {
       const body = await readJson(request);
       // 이용 통계가 얹혀 왔으면 같이 저장 (따로 /api/track 요청 안 해도 되게)
       if (body.track && limitTrack(ip)) await saveTrack(request, body.track, setCookies).catch(() => {});
-      // 🎲 쿵짝 패드 딱! 스테이지 (2026-11-29, 출시 전 미리보기 — 화면은 운영자 기기만): 토큰만
+      // 🎲 쿵짝 패드 딱! 스테이지 (2026-11-29, 11-30 모두에게 공개): 토큰만
       const padSt = padStage(body.level);
       if (padSt) {
         const ppl = await getPlayer(request);
@@ -2306,6 +2306,7 @@ export function createHandler(cfg, { store, meter = null }) {
         const v = checkPadRun(padSt.n, body, (Date.now() - run.t) / 1000);
         if (!v.ok) return json(400, wc({ error: v.error }));
         if (await store.runUsed(run.n)) return json(409, wc({ error: 'run_used' }));
+        await ensureHall();
         const chk = JSON.stringify({ ms: Math.max(0, Date.now() - run.t), pad: 1, t: v.timeMs, mi: v.miss });
         const out = await store.recordScore(pl.igsid, padSt.slot, { score: v.score, grade: String(v.miss), maxCombo: v.maxCombo, chk });
         if (out && out.improved) await store.useRun(run.n, Date.now() + 2 * 24 * 3600 * 1000);
@@ -2317,7 +2318,9 @@ export function createHandler(cfg, { store, meter = null }) {
         }
         const mine = out && out.improved && brake() < 2 ? await store.rankOf(padSt.slot, pl.igsid) : null;
         const best = out ? out.best : v.score;
-        return json(200, wc({ improved: !!(out && out.improved), best, rec: padRecOfScore(best), rank: mine ? mine.rank : null, over: !!(mine && mine.over), busy: !!(out && out.improved) && !mine, kept: !(out && out.improved) }));
+        // 🎟 다음 판 토큰 (같은 스테이지 다시 · 다음 스테이지) → 바로 다시 치면 /api/runs 요청 없이 (2026-11-30 공개 때)
+        const padNext = padStage(padKey(padSt.n + 1)) ? padKey(padSt.n + 1) : null;
+        return json(200, wc({ improved: !!(out && out.improved), best, rec: padRecOfScore(best), rank: mine ? mine.rank : null, over: !!(mine && mine.over), busy: !!(out && out.improved) && !mine, kept: !(out && out.improved), next: nextTokens([padSt.key, padNext]) }));
       }
       // 🗄 시즌 2 를 연 뒤(11-27): 드럼·무제한 랭킹은 시즌 1 로 끝 (기록은 scores_s1 에 보관, 명예의 전당에서만) — 코인만 받음
       if ((await s2Load()).open) return json(200, wc({ closed: true }));

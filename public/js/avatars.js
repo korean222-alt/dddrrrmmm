@@ -47,6 +47,7 @@ export const PROF_BGS = [
   { id: 'abyss', name: '심해', img: 'assets/bg/abyss.webp', need: 'bg:abyss' },
   { id: 'live', name: '라이브 무대', img: 'assets/bg/livestage.webp', need: 'ui:live' },
   { id: 's1', name: '시즌 1 무대', img: 'assets/bg/s1stage.webp', need: 'ui:s1' },
+  { id: 's2', name: '시즌 2 무대', img: 'assets/bg/s2stage.webp', need: 'ui:s2' },
 ];
 const PROF_BG = Object.fromEntries(PROF_BGS.map((b) => [b.id, b]));
 export const profBg = (id) => PROF_BG[id] || null;

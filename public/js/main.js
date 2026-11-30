@@ -2377,15 +2377,16 @@ function applyDeco() {
   const ui = decoPick('ui');
   const live = ui === 'live';
   const s1 = ui === 's1'; // 🥇 시즌 1 세트 = 금빛 「1」 콩 + 시즌 1 무대 + 황금 드럼 (2026-11-23)
-  const bg = live || s1 ? 'auto' : decoPick('bg');
-  const kit = live ? 'auto' : s1 ? 'goldkit' : decoPick('kit');
+  const s2 = ui === 's2'; // 💎 시즌 2 세트 = 다이아 「2」 콩 + 시즌 2 무대 + 크리스탈 드럼 (2026-11-30)
+  const bg = live || s1 || s2 ? 'auto' : decoPick('bg');
+  const kit = live ? 'auto' : s1 ? 'goldkit' : s2 ? 'crystal' : decoPick('kit');
   renderer.bgPick = bg !== 'auto' ? bg : null;
   renderer.kitPick = kit !== 'auto' ? kit : null;
   renderer.photoDim = s.photoDim ?? 0.4;
-  renderer.uiStyle = live ? 'live' : s1 ? 's1' : null;
+  renderer.uiStyle = live ? 'live' : s1 ? 's1' : s2 ? 's2' : null;
   document.documentElement.classList.toggle('ui-live', live); // 게임 위 정보 칸·결과 화면도 세트 모양
   audio.uiSet = live ? 'live' : null; // 세트 버튼 소리
-  applyNoteColors(renderer.plainStudio || live ? 'basic' : s1 ? 's1' : decoPick('notes'));
+  applyNoteColors(renderer.plainStudio || live ? 'basic' : s1 ? 's1' : s2 ? 's2' : decoPick('notes'));
 }
 // 2026-11-22 사용자: 설정의 꾸미기 칸은 없애고 상점 한 곳에서 (장착 중 표시 + 「보유」 탭)
 function renderDeco() {
@@ -2470,6 +2471,7 @@ function shopSwatch(type, key) {
     return type === 'kit' ? 'radial-gradient(circle at 35% 30%,#FFB27A,#E2562E 55%,#7A1E10)' : 'linear-gradient(#FF9A6B,#6A1B78)';
   }
   if (type === 'ui' && key === 's1') return 'radial-gradient(circle at 50% 40%,#FFF3B0,#FFD23F 30%,#2B3A8C 60%,#0C1036)';
+  if (type === 'ui' && key === 's2') return 'radial-gradient(circle at 50% 38%,#FFFFFF,#BFEFFF 22%,#3A7BD5 52%,#0A1236 78%)';
   if (type === 'ui') return 'linear-gradient(160deg,#1A1450 0%,#3A2A8A 45%,#FF8AD8 70%,#7DF2FF 100%)';
   if (type === 'notes') {
     const p = NOTE_PALETTES[key];
@@ -2495,7 +2497,7 @@ function shopSwatch(type, key) {
 }
 function shopName(type, key) {
   if (key === DECO_FREE[type]) return { ui: '기본 화면', notes: '기본 콩', bg: '기본 무대', kit: '기본 드럼' }[type];
-  if (type === 'ui') return key === 's1' ? '🥇 시즌 1 세트' : '🎤 라이브 세트';
+  if (type === 'ui') return key === 's1' ? '🥇 시즌 1 세트' : key === 's2' ? '💎 시즌 2 세트' : '🎤 라이브 세트';
   if (type === 'notes') return (NOTE_PALETTES[key] || {}).name || key;
   if (key === 'photo') return '📷 내 사진 배경';
   if (type === 'kit' && SHOP_KITS[key]) return SHOP_KITS[key].name;
@@ -2510,6 +2512,7 @@ const SHOP_DESC = {
   basic: '처음 화면 그대로예요 · 누르면 이 분야만 기본으로 돌아가요',
   free: '무료예요',
   s1: '11월 27일까지만 살 수 있어요 · 금빛 「1」 콩 + 시즌 1 무대 + 황금 드럼이 한 번에 · 그 뒤엔 다시는 안 팔아요',
+  s2: '시즌 2가 끝나는 12월 17일까지만 살 수 있어요 · 다이아 「2」 콩 + 시즌 2 무대 + 크리스탈 드럼 + 🎹 다이아 타일이 한 번에 · 그 뒤엔 다시는 안 팔아요',
 };
 const isBasicId = (id) => {
   const [type, key] = String(id || '').split(':');
@@ -2592,7 +2595,7 @@ function previewShop(id) {
   $('#shopitem-rar').textContent = basic || free ? '무료' : RARITY_NAME[rare] || '';
   $('#shopitem-rar').className = 'rar r-' + (rare || 'free');
   $('#shopitem-name').textContent = shopName(type, key);
-  $('#shopitem-desc').textContent = LIMITED[id] ? SHOP_DESC.s1 : basic ? SHOP_DESC.basic : free ? SHOP_DESC.free : key === 'photo' ? SHOP_DESC.photo : SHOP_DESC[type];
+  $('#shopitem-desc').textContent = LIMITED[id] ? SHOP_DESC[key] || SHOP_DESC.s1 : basic ? SHOP_DESC.basic : free ? SHOP_DESC.free : key === 'photo' ? SHOP_DESC.photo : SHOP_DESC[type];
   const b = $('#shopitem-buy');
   const using = own && decoPick(type) === key;
   if (own) {
@@ -2615,6 +2618,7 @@ function previewShop(id) {
   // 🎤 세트는 화면 전체가 바뀜: 세트 미리보기는 세트 무대·기본 콩으로 (장착한 배경·콩 스킨에 안 섞이게, 2026-11-22)
   if (type === 'ui' && key === 'live') Object.assign(pick, { bg: 'auto', kit: 'auto', notes: 'basic' });
   if (type === 'ui' && key === 's1') Object.assign(pick, { bg: 'auto', kit: 'goldkit', notes: 's1' });
+  if (type === 'ui' && key === 's2') Object.assign(pick, { bg: 'auto', kit: 'crystal', notes: 's2' });
   // 세트를 낀 채 다른 걸 미리보면 세트 빼고 (세트가 화면을 다 덮어서)
   if (type !== 'ui') pick.ui = 'basic';
   // 콩 스킨은 어두운 무대에서 (화려한 맵 위에선 잘 안 보임)
@@ -6725,12 +6729,13 @@ function padPick(o = {}) {
   const lv = getLevel(id);
   return { level: lv, chart: padChart(lv, diff), key: `${id}:${diff}`, name: `연습 · ${lv.name} · ${(PAD_DIFFS.find((d) => d.id === diff) || {}).name || ''}`, rank: null };
 }
+/** 🎬 쿵짝 패드 영상 찍기 (운영자 기기만 /?pad=okay) — 미니게임 자체는 2026-11-30 부터 모두에게 */
 function padOn() {
   return !!load('padPreview', false);
 }
 function refreshPadBtn() {
   const b = $('#mb-mini');
-  if (b) b.hidden = !padOn();
+  if (b) b.hidden = false;
 }
 /** 작은 주사위 그림 (눈 n개, 색 c = 0 쿵·1 짝·2 챙, null = 상아색) */
 const padDieHtml = (n, c = null, cls = '') => `<i class="pd pd${n} ${c == null ? 'ivory' : 'c' + c} ${cls}">${'<u></u>'.repeat(n)}</i>`;
@@ -7293,9 +7298,9 @@ function openModes() {
   const best = tileBests();
   const n = Object.values(best).filter((b) => b && b.laps >= 1).length;
   $('#mb-tiles-sub').textContent = n ? `★ 받은 곡 ${n}/${TILE_SONGS.length} · 바퀴마다 빨라져요` : '명곡을 타일로 · 바퀴마다 빨라져요';
-  // 🎲 미니게임 쿵짝 패드 (출시 전엔 운영자 기기만)
+  // 🎲 미니게임 쿵짝 패드 (2026-11-30 공개)
   refreshPadBtn();
-  if (padOn()) {
+  {
     const pb = load('padBest', {}) || {};
     const done = PAD_STAGES.filter((_, i) => pb[`st:${i}`]).length;
     $('#mb-pad-sub').textContent = done ? `스테이지 ${done}/${PAD_STAGES.length} 깸 · 시간 + 헛침으로 1등` : '주사위 눈만큼 톡톡 · 시간 + 헛침으로 1등';
@@ -7501,7 +7506,7 @@ const VS_LAPS = 3;
  *   배경은 늘 밝은 기본 (무대·사진 안 씀), 콩 스킨·세트 → 타일 무늬 (tilegame _paintTile) */
 function tileSkin(pick = null) {
   const ui = pick ? pick.ui : decoPick('ui');
-  const key = ui === 'live' ? 'live' : ui === 's1' ? 's1' : pick ? pick.notes : decoPick('notes');
+  const key = ui === 'live' || ui === 's1' || ui === 's2' ? ui : pick ? pick.notes : decoPick('notes');
   const np = NOTE_PALETTES[key] || {};
   return { key, palette: np.c || null, fx: np.fx || null };
 }
@@ -7970,7 +7975,10 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) tilePause();
+  if (!document.hidden) return;
+  tilePause();
+  // 🎲 쿵짝 패드: 앱을 내리면 시간이 계속 흐르지 않게 일시정지 (영상 찍기 자동 연주는 그대로)
+  if (pad.game && !pad.game.auto && pad.game.pause()) padLayers('pad-paused');
 });
 // 더보기 창: 무엇이든 누르면 창은 닫고 그걸 엶
 document.addEventListener(
@@ -9979,7 +9987,7 @@ async function boot() {
       toast('🖼 릴스 썸네일 칸이 켜졌어요 (영상 찍기 화면 맨 아래)', 3000);
     }, 300);
   }
-  // 🥁 쿵짝 패드 미리보기 (운영자 전용): /?pad=okay 면 이 기기에서만 첫 화면에 버튼, ?pad=off 면 끔
+  // 🎬 쿵짝 패드 영상 찍기 (운영자 전용): /?pad=okay 면 이 기기에서만 영상 찍기에 🎲, ?pad=off 면 끔 (미니게임은 모두에게)
   const padP = params.get('pad');
   if (padP === 'okay' || padP === 'off') {
     save('padPreview', padP === 'okay');
@@ -9989,7 +9997,7 @@ async function boot() {
       history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch {}
     if (padP === 'okay') setTimeout(() => openPad(), 300);
-    else setTimeout(() => toast('🥁 쿵짝 패드 미리보기를 껐어요', 2000), 300);
+    else setTimeout(() => toast('🎬 쿵짝 패드 영상 찍기를 껐어요', 2000), 300);
   }
   refreshPadBtn();
   // 🖐 터치 표시: /?touch=show 면 이 기기에서 게임 중 손가락이 닿은 자리·판정을 그림 (터치 씹힘 신고 때 화면 녹화로 보려고), ?touch=off 면 끔

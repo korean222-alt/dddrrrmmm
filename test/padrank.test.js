@@ -90,6 +90,8 @@ for (const kind of KINDS)
     const slow = await (await call('a', '/api/scores', { level: 'p1', runToken: old('n-a2'), timeMs: 30_000, miss: 0, taps, maxCombo: taps })).json();
     assert.equal(slow.improved, false);
     assert.equal(slow.rec, 24_000);
+    // 🎟 다음 판 토큰(같은 스테이지·다음 스테이지)이 같이 옴 → 바로 다시 칠 때 /api/runs 안 부름 (11-30 공개)
+    assert.ok(slow.next && slow.next.p1 && slow.next.p2);
     // 패드 총합: 스테이지 둘 깬 주사위왕이 위 (깬 수 먼저)
     const taps2 = padStageChart(padStage('p2').level, 1).taps;
     const a2 = await (await call('a', '/api/scores', { level: 'p2', runToken: sign({ l: 'p2', t: Date.now() - 60_000, n: 'n-a3' }, 's'), timeMs: 25_000, miss: 1, taps: taps2, maxCombo: 20 })).json();

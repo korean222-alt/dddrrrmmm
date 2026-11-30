@@ -5,6 +5,8 @@
 
 //   id = 'bg:sakura' · 'kit:goldkit' · 'notes:flame' · 'bg:photo' · 'ui:live'(화면 스타일 세트) (설정 → 꾸미기의 decoOwned 와 같은 모양)
 
+import { SEASONS } from './season.js';
+
 /** 맵 8개 (배경·드럼 세트로 고를 수 있는 것, 무료) */
 export const DECO_THEMES = ['sunset', 'city', 'hall', 'void', 'lava', 'aurora', 'xmas', 'space'];
 /** 색만 바꾸는 콩 색 (무료) */
@@ -16,6 +18,8 @@ export const SHOP_ITEMS = [
   ['ui:live', 25000, 'epic'],
   // 🥇 시즌 1 한정 세트 (2026-11-23 사용자 '시즌1 때만, 1 을 강조, 세트로, 1111') = 금빛 「1」 콩 + 시즌 1 무대 + 황금 드럼. 시즌 1 끝나면 못 삼(LIMITED)
   ['ui:s1', 1111, 'limited'], // 11-24 사용자: 등급 「한정」, 11/27 까지 팖
+  // 💎 시즌 2 한정 세트 (2026-11-30 사용자 '시즌2 한정 스킨, 2222 · 다이아 2') = 다이아 「2」 콩 + 시즌 2 무대 + 크리스탈 드럼 · 타일 무늬. 시즌 2 끝(12-17)까지
+  ['ui:s2', 2222, 'limited'],
   // 2026-11-24 사용자: 레어 5천 · 에픽 1만 · 전설 4만 (시즌 1 세트·라이브 세트만 따로)
   ['notes:galaxy', 40000, 'legend'],
   ['notes:gold', 40000, 'legend'],
@@ -36,7 +40,9 @@ export const SHOP_ITEMS = [
 /** 기간 한정: 이 시각(ms)이 지나면 못 삼 (산 사람은 계속 씀) */
 //   🥇 시즌 1 세트: 11-24 사용자 '27일까지' → 11/27 23:59:59 KST (시즌 1 은 11/26 끝)
 export const S1_SALE_END = Date.UTC(2026, 10, 27, 14, 59, 59);
-export const LIMITED = { 'ui:s1': S1_SALE_END };
+//   💎 시즌 2 세트: 시즌 2 끝(season.js SEASONS[1].end, 12/17 23:59:59 KST) 까지 — 시즌 날짜를 바꾸면 같이 바뀜
+export const S2_SALE_END = SEASONS[1].end;
+export const LIMITED = { 'ui:s1': S1_SALE_END, 'ui:s2': S2_SALE_END };
 /** 지금 살 수 있나 (한정 물건 기간 확인) */
 /** 판매 끝 (산 사람은 계속 씀): 📷 내 사진 — 2026-11-27 사용자 '내 사진 넣기 스킨 빼고' */
 export const RETIRED = new Set(['bg:photo']);
@@ -76,7 +82,7 @@ export function cleanOwned(list) {
 }
 
 /** 💎 코인 말고 다이아도 같이 내야 하는 것 (2026-11-27 사용자 '라이브 세트는 다이아 3개도') */
-export const SHOP_GEMS = { 'ui:live': 3 };
+export const SHOP_GEMS = { 'ui:live': 3, 'ui:s2': 2 };
 export const gemPriceOf = (id) => SHOP_GEMS[id] || 0;
 
 /**

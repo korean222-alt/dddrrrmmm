@@ -82,3 +82,29 @@ test('💎 라이브 세트 = 코인 + 다이아 3개 (2026-11-27)', () => {
   // 다른 물건은 다이아 안 씀
   assert.equal(buyItem({ coins: 5000, owned: [] }, 'notes:flame').ok, true);
 });
+
+test('💎 시즌 2 한정 세트: 2,222코인 + 다이아 2개 · 시즌 2 끝(12/17)까지만 · 무대·콩·크리스탈 드럼 (2026-11-30)', async () => {
+  const { SEASONS } = await import('../public/js/season.js');
+  const { S2_SALE_END, RARITY, gemPriceOf, onSale } = await import('../public/js/shop.js');
+  const { PROF_BGS } = await import('../public/js/avatars.js');
+  assert.equal(priceOf('ui:s2'), 2222);
+  assert.equal(gemPriceOf('ui:s2'), 2);
+  assert.equal(RARITY['ui:s2'], 'limited');
+  assert.equal(S2_SALE_END, SEASONS[1].end);
+  assert.equal(new Date(S2_SALE_END + 9 * 3600e3).toISOString().slice(0, 10), '2026-12-17');
+  assert.ok(NOTE_PALETTES.s2 && NOTE_PALETTES.s2.set && NOTE_PALETTES.s2.fx.tex === 's2');
+  assert.ok(THEMES.s2stage && THEMES.s2stage.img === 'assets/bg/s2stage.webp');
+  assert.ok(SHOP_KITS.crystal);
+  assert.ok(PROF_BGS.some((b) => b.id === 's2' && b.need === 'ui:s2'));
+  const t = S2_SALE_END - 1000;
+  assert.equal(buyItem({ coins: 3000, owned: [], s2: { gm: 1 } }, 'ui:s2', t).error, 'not_enough_gems');
+  assert.equal(buyItem({ coins: 2000, owned: [], s2: { gm: 5 } }, 'ui:s2', t).error, 'not_enough');
+  const ok = buyItem({ coins: 3000, owned: [], s2: { gm: 5 } }, 'ui:s2', t);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.wallet.coins, 778);
+  assert.equal(ok.wallet.s2.gm, 3);
+  assert.deepEqual(ok.wallet.owned, ['ui:s2']);
+  assert.equal(onSale('ui:s2', S2_SALE_END + 1000), false);
+  assert.equal(buyItem({ coins: 9999, owned: [], s2: { gm: 9 } }, 'ui:s2', S2_SALE_END + 1000).error, 'season_over');
+  assert.equal(buyItem({ coins: 0, owned: ['ui:s2'] }, 'ui:s2', S2_SALE_END + 1000).already, true);
+});

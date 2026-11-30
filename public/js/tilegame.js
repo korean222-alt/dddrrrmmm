@@ -61,6 +61,9 @@ export function judgeTheme(key, palette) {
   switch (key) {
     case 'live':
       return { ...base, perfect: ['#ff6fd8', '#ffb3e6', '#ffe86b', '#8ff6ff', '#b58cff'], great: ['#ff9fe3', '#ff6fc8', '#ff9fe3'], good: ['#9fe8ff', '#5cc8ff', '#9fe8ff'], shadow: 'rgba(255,150,240,0.95)', gloss: 0.55, italic: true, fx: 'streak', combo: 'live' };
+    case 's2':
+      // 💎 시즌 2: 하얀 → 얼음 하늘 → 파랑 → 연보라 (다이아 빛)
+      return { ...base, perfect: ['#ffffff', '#bff0ff', '#5cc0ff', '#8fa8ff', '#d8c8ff'], great: ['#d6f4ff', '#8fd6ff', '#6aa6ff'], good: ['#c8dcf0', '#94b4d8', '#7090c0'], stroke: '#0e2a6a', shadow: 'rgba(40,140,255,0.6)', glass: '180,235,255', gloss: 0.65, comboFill: '#d8f4ff' };
     case 's1':
       return { ...base, perfect: ['#fff6c8', '#ffd54a', '#e09a12', '#ffe680'], great: ['#c9d4ff', '#8fa2ff', '#5c6fe0'], good: ['#b8c2e8', '#8a97c8', '#6a76a8'], stroke: '#1b2560', shadow: 'rgba(20,28,90,0.55)', glass: '255,214,90', gloss: 0.6, comboFill: '#ffe27a' };
     case 'gold':
@@ -594,6 +597,7 @@ export class TileGame {
   _accent(l) {
     const p = this.skin.palette;
     if (this.skin.key === 's1') return ['#ffd54a', '#fff2b0'];
+    if (this.skin.key === 's2') return ['#7fd8ff', '#e6f9ff'];
     if (this.skin.key === 'live') return [['#ff8ad8', '#7df2ff', '#b996ff', '#ffe27a'][l], '#ffffff'];
     if (!p || this.skin.key === 'mono') return [HOLD_BLUE, '#9be9ff'];
     if (this.skin.key === 'flame' || this.skin.key === 'fire') return ['#ff9a1f', '#ffe08a']; // 빨강은 놓친 타일 색이라 피함
@@ -2366,7 +2370,7 @@ function hudIcon(g, x, y, r, kind, on, kk) {
 }
 /**
  * 🎨 타일 스킨 (2026-11-27 사용자 '스킨은 타일을 좀 꾸며줘'): 바탕은 어두운 색(잘 보이게) + 스킨마다 무늬.
- *   key = 콩 스킨(NOTE_PALETTES 키) · 'live'·'s1' 세트 · 'basic'. pal = [main, light, dark] (그 줄 색)
+ *   key = 콩 스킨(NOTE_PALETTES 키) · 'live'·'s1'·'s2' 세트 · 'basic'. pal = [main, light, dark] (그 줄 색)
  */
 function paintTileSkin(g, w, h, key, pal, lane) {
   // 2026-11-27 사용자 '스킨들 너무 대충 꾸민 감, 특히 시즌 1 「1」 이 너무 구려' → 다시 그림:
@@ -2771,6 +2775,80 @@ function paintTileSkin(g, w, h, key, pal, lane) {
       g.fillText('SEASON', cx, cy + R * 1.75);
       glint(cx + R * 0.72, cy - R * 0.72, m * 0.05, '#fff6c8');
       finish('rgba(255,215,110,0)');
+      break;
+    }
+    case 's2': {
+      // 💎 시즌 2: 깊은 밤 파랑 + 얼음빛 가는 테 + 빛 깎은 다이아 속 「2」 (시즌 1 금메달과 짝)
+      vgrad([[0, '#1a3a8a'], [0.5, '#0b1a4a'], [1, '#040a22']]);
+      radial(w / 2, h * 0.55, m * 0.85, 'rgba(110,200,255,0.3)');
+      g.strokeStyle = 'rgba(180,235,255,0.7)';
+      g.lineWidth = 1;
+      g.strokeRect(5, 5, w - 10, h - 10);
+      // 눈송이처럼 작은 반짝이
+      for (let i = 0; i < 9; i++) {
+        g.fillStyle = `rgba(220,245,255,${0.3 + rnd() * 0.6})`;
+        g.beginPath();
+        g.arc(w * (0.1 + rnd() * 0.8), h * (0.08 + rnd() * 0.84), 0.5 + rnd() * 0.9, 0, Math.PI * 2);
+        g.fill();
+      }
+      const cx = w / 2;
+      const cy = h * 0.52;
+      const R = m * 0.34;
+      // 다이아 (위는 평평, 아래는 뾰족): 꼭짓점 = 윗면 왼·오 · 허리 왼·오 · 아래 끝
+      const tl = [cx - R * 0.55, cy - R * 0.62];
+      const tr = [cx + R * 0.55, cy - R * 0.62];
+      const ml = [cx - R, cy - R * 0.12];
+      const mr = [cx + R, cy - R * 0.12];
+      const bt = [cx, cy + R * 0.95];
+      const poly = (pts, fill) => {
+        g.fillStyle = fill;
+        g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]);
+        for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
+        g.closePath();
+        g.fill();
+      };
+      g.save();
+      g.shadowColor = 'rgba(120,210,255,0.85)';
+      g.shadowBlur = 12;
+      poly([tl, tr, mr, bt, ml], '#5cb8f0');
+      g.restore();
+      // 면: 윗면(밝게) · 왼·오 어깨 · 아래 왼·오 (조금씩 다른 파랑)
+      const mid = [cx, cy - R * 0.12];
+      poly([tl, tr, [cx + R * 0.35, cy - R * 0.12], [cx - R * 0.35, cy - R * 0.12]], '#dff6ff');
+      poly([tl, [cx - R * 0.35, cy - R * 0.12], ml], '#a8e2ff');
+      poly([tr, mr, [cx + R * 0.35, cy - R * 0.12]], '#86cdf5');
+      poly([ml, mid, bt], '#3f9ce0');
+      poly([mid, mr, bt], '#2a78c8');
+      poly([[cx - R * 0.35, cy - R * 0.12], [cx + R * 0.35, cy - R * 0.12], bt], 'rgba(120,200,255,0.55)');
+      g.strokeStyle = 'rgba(255,255,255,0.75)';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(tl[0], tl[1]);
+      g.lineTo(tr[0], tr[1]);
+      g.lineTo(mr[0], mr[1]);
+      g.lineTo(bt[0], bt[1]);
+      g.lineTo(ml[0], ml[1]);
+      g.closePath();
+      g.moveTo(ml[0], ml[1]);
+      g.lineTo(mr[0], mr[1]);
+      g.stroke();
+      // 「2」 (하얀 글자, 남색 테두리) — 다이아 가운데
+      g.font = `700 ${Math.round(R * 1.0)}px Georgia, 'Times New Roman', serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = Math.max(1.5, R * 0.12);
+      g.strokeStyle = 'rgba(10,30,90,0.9)';
+      g.strokeText('2', cx, cy + R * 0.02);
+      g.fillStyle = '#ffffff';
+      g.fillText('2', cx, cy + R * 0.02);
+      g.font = `600 ${Math.max(7, Math.round(m * 0.085))}px ${DISP}`;
+      g.fillStyle = 'rgba(200,238,255,0.9)';
+      g.fillText('SEASON', cx, cy + R * 1.42);
+      glint(cx + R * 0.62, cy - R * 0.7, m * 0.055, '#ffffff');
+      glint(cx - R * 0.8, cy + R * 0.35, m * 0.035, '#d8f4ff');
+      finish('rgba(180,235,255,0)');
       break;
     }
     case 'live': {
