@@ -16065,77 +16065,117 @@ function paintTileSkin(g, w, h, key, pal, lane) {
       break;
     }
     case 's2': {
-      // 💎 시즌 2: 깊은 밤 파랑 + 얼음빛 가는 테 + 빛 깎은 다이아 속 「2」 (시즌 1 금메달과 짝)
-      vgrad([[0, '#1a3a8a'], [0.5, '#0b1a4a'], [1, '#040a22']]);
-      radial(w / 2, h * 0.55, m * 0.85, 'rgba(110,200,255,0.3)');
-      g.strokeStyle = 'rgba(180,235,255,0.7)';
+      // 💎 시즌 2 (11-30 다시 그림, 사용자 '타일 못생겼어'): 시즌 1 금메달과 짝 — 남색 벨벳 + 은빛 가는 테 +
+      //   빛 깎은 은빛 마름모 배지 속 얼음빛 「2」 + 양옆 얼음 결정 가지(월계수 자리)
+      vgrad([[0, '#1d3270'], [0.5, '#0d1a48'], [1, '#050a24']]);
+      radial(w / 2, h * 0.55, m * 0.85, 'rgba(120,190,255,0.26)');
+      const ice = (y0, y1) => {
+        const fg = g.createLinearGradient(0, y0, 0, y1);
+        fg.addColorStop(0, '#ffffff');
+        fg.addColorStop(0.45, '#cfeeff');
+        fg.addColorStop(0.75, '#7fb6e0');
+        fg.addColorStop(1, '#e6f7ff');
+        return fg;
+      };
+      g.strokeStyle = 'rgba(200,232,255,0.7)';
       g.lineWidth = 1;
       g.strokeRect(5, 5, w - 10, h - 10);
-      // 눈송이처럼 작은 반짝이
-      for (let i = 0; i < 9; i++) {
-        g.fillStyle = `rgba(220,245,255,${0.3 + rnd() * 0.6})`;
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = `rgba(220,240,255,${0.35 + rnd() * 0.5})`;
         g.beginPath();
-        g.arc(w * (0.1 + rnd() * 0.8), h * (0.08 + rnd() * 0.84), 0.5 + rnd() * 0.9, 0, Math.PI * 2);
+        g.arc(w * (0.12 + rnd() * 0.76), h * (0.1 + rnd() * 0.25), 0.6 + rnd() * 0.8, 0, Math.PI * 2);
         g.fill();
       }
       const cx = w / 2;
-      const cy = h * 0.52;
-      const R = m * 0.34;
-      // 다이아 (위는 평평, 아래는 뾰족): 꼭짓점 = 윗면 왼·오 · 허리 왼·오 · 아래 끝
-      const tl = [cx - R * 0.55, cy - R * 0.62];
-      const tr = [cx + R * 0.55, cy - R * 0.62];
-      const ml = [cx - R, cy - R * 0.12];
-      const mr = [cx + R, cy - R * 0.12];
-      const bt = [cx, cy + R * 0.95];
-      const poly = (pts, fill) => {
+      const cy = h * 0.56;
+      const R = m * 0.27;
+      // 얼음 결정 가지 (양쪽, 월계수 잎 자리에 가늘고 뾰족한 결정)
+      g.fillStyle = ice(cy - R * 1.4, cy + R * 1.4);
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 5; i++) {
+          const a = Math.PI / 2 + side * (0.6 + i * 0.42);
+          const lx = cx + Math.cos(a) * R * 1.36;
+          const ly = cy + Math.sin(a) * R * 1.36;
+          const len = R * (0.34 - i * 0.02);
+          g.save();
+          g.translate(lx, ly);
+          g.rotate(a + side * 1.2);
+          g.beginPath();
+          g.moveTo(-len, 0);
+          g.lineTo(0, -len * 0.26);
+          g.lineTo(len, 0);
+          g.lineTo(0, len * 0.26);
+          g.closePath();
+          g.fill();
+          g.restore();
+        }
+      }
+      // 은빛 마름모 배지 (빛 깎은 테두리: 위 왼쪽 밝게 · 아래 오른쪽 어둡게)
+      const D = R * 1.12;
+      const top = [cx, cy - D];
+      const rt = [cx + D, cy];
+      const btm = [cx, cy + D];
+      const lf = [cx - D, cy];
+      const tri = (a, b, c, fill) => {
         g.fillStyle = fill;
         g.beginPath();
-        g.moveTo(pts[0][0], pts[0][1]);
-        for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
+        g.moveTo(a[0], a[1]);
+        g.lineTo(b[0], b[1]);
+        g.lineTo(c[0], c[1]);
         g.closePath();
         g.fill();
       };
       g.save();
-      g.shadowColor = 'rgba(120,210,255,0.85)';
-      g.shadowBlur = 12;
-      poly([tl, tr, mr, bt, ml], '#5cb8f0');
-      g.restore();
-      // 면: 윗면(밝게) · 왼·오 어깨 · 아래 왼·오 (조금씩 다른 파랑)
-      const mid = [cx, cy - R * 0.12];
-      poly([tl, tr, [cx + R * 0.35, cy - R * 0.12], [cx - R * 0.35, cy - R * 0.12]], '#dff6ff');
-      poly([tl, [cx - R * 0.35, cy - R * 0.12], ml], '#a8e2ff');
-      poly([tr, mr, [cx + R * 0.35, cy - R * 0.12]], '#86cdf5');
-      poly([ml, mid, bt], '#3f9ce0');
-      poly([mid, mr, bt], '#2a78c8');
-      poly([[cx - R * 0.35, cy - R * 0.12], [cx + R * 0.35, cy - R * 0.12], bt], 'rgba(120,200,255,0.55)');
-      g.strokeStyle = 'rgba(255,255,255,0.75)';
-      g.lineWidth = 0.8;
+      g.shadowColor = 'rgba(140,210,255,0.75)';
+      g.shadowBlur = 10;
+      g.fillStyle = ice(cy - D, cy + D);
       g.beginPath();
-      g.moveTo(tl[0], tl[1]);
-      g.lineTo(tr[0], tr[1]);
-      g.lineTo(mr[0], mr[1]);
-      g.lineTo(bt[0], bt[1]);
-      g.lineTo(ml[0], ml[1]);
+      g.moveTo(top[0], top[1]);
+      g.lineTo(rt[0], rt[1]);
+      g.lineTo(btm[0], btm[1]);
+      g.lineTo(lf[0], lf[1]);
       g.closePath();
-      g.moveTo(ml[0], ml[1]);
-      g.lineTo(mr[0], mr[1]);
+      g.fill();
+      g.restore();
+      const c0 = [cx, cy];
+      tri(top, lf, c0, 'rgba(255,255,255,0.5)');
+      tri(top, rt, c0, 'rgba(255,255,255,0.18)');
+      tri(btm, rt, c0, 'rgba(20,60,120,0.35)');
+      tri(btm, lf, c0, 'rgba(60,110,170,0.2)');
+      // 안쪽 남색 판
+      const d = D * 0.74;
+      const ig = g.createLinearGradient(0, cy - d, 0, cy + d);
+      ig.addColorStop(0, '#2c4a9e');
+      ig.addColorStop(1, '#0f1c55');
+      g.fillStyle = ig;
+      g.beginPath();
+      g.moveTo(cx, cy - d);
+      g.lineTo(cx + d, cy);
+      g.lineTo(cx, cy + d);
+      g.lineTo(cx - d, cy);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(210,238,255,0.7)';
+      g.lineWidth = 0.8;
+      const d2 = d * 0.86;
+      g.beginPath();
+      g.moveTo(cx, cy - d2);
+      g.lineTo(cx + d2, cy);
+      g.lineTo(cx, cy + d2);
+      g.lineTo(cx - d2, cy);
+      g.closePath();
       g.stroke();
-      // 「2」 (하얀 글자, 남색 테두리) — 다이아 가운데
-      g.font = `700 ${Math.round(R * 1.0)}px Georgia, 'Times New Roman', serif`;
+      // 「2」 (시즌 1 의 「1」 과 같은 글꼴, 얼음빛)
+      g.font = `700 ${Math.round(R * 1.05)}px Georgia, 'Times New Roman', serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.lineJoin = 'round';
-      g.lineWidth = Math.max(1.5, R * 0.12);
-      g.strokeStyle = 'rgba(10,30,90,0.9)';
-      g.strokeText('2', cx, cy + R * 0.02);
-      g.fillStyle = '#ffffff';
-      g.fillText('2', cx, cy + R * 0.02);
+      g.fillStyle = ice(cy - R * 0.5, cy + R * 0.5);
+      g.fillText('2', cx, cy + R * 0.06);
       g.font = `600 ${Math.max(7, Math.round(m * 0.085))}px ${DISP}`;
-      g.fillStyle = 'rgba(200,238,255,0.9)';
-      g.fillText('SEASON', cx, cy + R * 1.42);
-      glint(cx + R * 0.62, cy - R * 0.7, m * 0.055, '#ffffff');
-      glint(cx - R * 0.8, cy + R * 0.35, m * 0.035, '#d8f4ff');
-      finish('rgba(180,235,255,0)');
+      g.fillStyle = 'rgba(200,235,255,0.88)';
+      g.fillText('SEASON', cx, cy + R * 1.75);
+      glint(cx + D * 0.5, cy - D * 0.62, m * 0.05, '#ffffff');
+      finish('rgba(200,232,255,0)');
       break;
     }
     case 'live': {
