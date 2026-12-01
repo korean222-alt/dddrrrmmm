@@ -158,9 +158,9 @@ export function d1Rest({ token, account, name }) {
       id = db.uuid;
       return db;
     },
-    async q(sql) {
+    async q(sql, params) {
       if (!id && !(await this.find())) throw new Error(`D1 '${name}' 없음 — prepare 먼저`);
-      const r = await call(`${base}/${id}/query`, { method: 'POST', body: JSON.stringify({ sql }) });
+      const r = await call(`${base}/${id}/query`, { method: 'POST', body: JSON.stringify(params ? { sql, params } : { sql }) });
       for (const x of r || []) {
         used.r += Number((x.meta && x.meta.rows_read) || 0);
         used.w += Number((x.meta && x.meta.rows_written) || 0);
@@ -646,6 +646,31 @@ async function main() {
       await d1.q(`DELETE FROM maps WHERE id IN (${ph})`);
     }
     console.log(`남은 맵 ${(await d1.q(`SELECT COUNT(*) n FROM maps`))[0].n}개`);
+    return;
+  }
+  if (cmd === 'padfix') {
+    // 🎲 패드 기록 직접 넣기 (2026-12-01, too_fast 로 막힌 진짜 기록 — 캡처 보고): ARG = "닉네임|스테이지(1부터)|시간ms|헛침|최대콤보"
+    const [nick, stg, tms, mi, combo] = String(env.ARG || '').split('|');
+    const n = Number(stg) - 1;
+    const { padRecMs, padScoreOf, padSlot } = await import('../public/js/padgame.js');
+    const { seasonAt } = await import('../public/js/season.js');
+    const pls = await d1.q(`SELECT igsid, username, ig, kakao IS NOT NULL k, google IS NOT NULL g, created_at FROM players WHERE username = ? AND hidden_at IS NULL`, [nick]);
+    console.log('찾은 계정', JSON.stringify(pls));
+    if (pls.length !== 1) return void console.log('계정이 하나가 아니라 안 넣음');
+    const igsid = pls[0].igsid;
+    const slot = padSlot(n);
+    const rec = padRecMs(Number(tms), Number(mi));
+    const score = padScoreOf(rec);
+    const now = Date.now();
+    const chk = JSON.stringify({ pad: 1, t: Number(tms), mi: Number(mi), manual: 'too_fast 60ms 로 막힌 기록, 캡처 보고 넣음 12-01' });
+    console.log('전', JSON.stringify(await d1.q(`SELECT * FROM scores WHERE igsid = ? AND level = ?`, [igsid, slot])));
+    await d1.q(`INSERT INTO scores (igsid, level, score, grade, max_combo, at, chk) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (igsid, level) DO UPDATE SET score = excluded.score, grade = excluded.grade, max_combo = excluded.max_combo, at = excluded.at, chk = excluded.chk WHERE excluded.score > scores.score`, [igsid, slot, score, String(Number(mi)), Number(combo), now, chk]);
+    const sn = seasonAt().n;
+    if (sn > 1) await d1.q(`INSERT INTO season_scores (season, igsid, level, score, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (season, igsid, level) DO UPDATE SET score = excluded.score, at = excluded.at WHERE excluded.score > season_scores.score`, [sn, igsid, slot, score, now]);
+    await d1.q(`INSERT INTO settings (key, value) VALUES (?, '{}') ON CONFLICT (key) DO UPDATE SET value = '{}'`, [`cache:hall2:${sn}:pad`]);
+    console.log('후', JSON.stringify(await d1.q(`SELECT * FROM scores WHERE igsid = ? AND level = ?`, [igsid, slot])));
+    const rk = await d1.q(`SELECT COUNT(*) n FROM scores WHERE level = ? AND score > ?`, [slot, score]);
+    console.log(`스테이지 ${n + 1} 등수 ${rk[0].n + 1}위 · 시즌 ${sn}`);
     return;
   }
   if (cmd === 'shop') {
