@@ -7601,8 +7601,12 @@ function lowEndDevice() {
   const ua = navigator.userAgent || '';
   const ig = ua.match(/; iOS (\d+)[_.]/);
   const ios = ua.match(/(?:iPhone|CPU) OS (\d+)[_.]/);
-  const iosMajor = ig ? +ig[1] : ios ? +ios[1] : 0;
-  if (iosMajor && iosMajor < 16) return 'ios';
+  const safariV = ua.match(/Version\/(\d+)/);
+  // 사파리 26↑ 는 주소창 정보의 iOS 숫자가 18.x 로 고정 → 사파리 버전 = iOS 버전 (deviceLabel 과 같은 방법)
+  let iosMajor = ig ? +ig[1] : ios ? +ios[1] : 0;
+  if (!ig && ios && safariV && +safariV[1] >= 26) iosMajor = +safariV[1];
+  // 🍎 2026-12-01 사용자 'iOS 27 이하면 안 눌릴 수 있다 뜨게' — 아이폰 WebKit 은 두 손가락이 겹치면 터치를 빠뜨림(두 칸 타일)
+  if (iosMajor && iosMajor <= 27) return 'ios';
   if (/Android/i.test(ua)) {
     const mem = navigator.deviceMemory;
     const cores = navigator.hardwareConcurrency;
@@ -7612,7 +7616,10 @@ function lowEndDevice() {
   if (Number(load('tileJank', 0)) >= 0.15) return 'jank';
   return '';
 }
-function openLowEnd(songId) {
+function openLowEnd(songId, why = lowEndDevice()) {
+  $('#lowend-why').innerHTML =
+    why === 'ios' ? '🍎 아이폰(iOS 27 이하)은 <b>두 칸을 같이 누르거나 빠르게 번갈아 누르면</b> 한쪽이 <b>안 눌릴 수</b> 있어요' : '📱 폰 성능에 따라 <b>터치가 씹히거나</b> 화면이 끊길 수 있어요';
+  $('#lowend-title').textContent = why === 'ios' ? '터치가 안 눌릴 수 있어요' : '이 폰에선 버벅일 수 있어요';
   $('#lowend-go').dataset.lowendGo = String(songId);
   openModal('modal-lowend');
 }

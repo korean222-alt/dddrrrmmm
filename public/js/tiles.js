@@ -60,7 +60,8 @@ export const TILE_SONGS = [
   // 🔔 2026-12-01 신곡 라 캄파넬라 (드럼 24번과 같은 곡 — charts.js LEVELS 의 extra 곡) (사용자 '피아노랑 드럼 둘 다')
   //   2026-12-01 같은 날 사용자 '피아노가 내가 알던 노래가 아니야 · 터치 안 되는 건 감안하고 더 빠르게 · 1·3 / 2·4 같이 나오게 · 낮은 폰은 경고':
   //   타일 판은 TILE_MEL[24] 따로(원곡 오른손 16분 그대로 + 왼손, 피아노 독주) · rps 5.5 · 이웃 줄 0.15초(minTap, 0.2초 규칙 예외) · heavy = 낮은 폰 경고
-  { id: 24, diff: 5, pplus: true, newUntil: '2026-12-15', tag: '🔔', rps: 5.5, minTap: 0.15, heavy: true },
+  //   같은 날 사용자 '한도 더 늘려, 마지막 단계인데도 느려' → rps 6.5(195 BPM) · 이웃 줄 0.11초 · 바퀴마다 1→1.1→1.2→1.3 (마지막 바퀴 초당 8.5줄)
+  { id: 24, diff: 5, pplus: true, newUntil: '2026-12-15', tag: '🔔', rps: 6.5, minTap: 0.11, speeds: [1, 1.1, 1.2, 1.3], heavy: true },
 ];
 
 /**
@@ -530,7 +531,7 @@ export function tileLap(songId) {
   const s = TILE_SONGS.find((x) => x.id === songId);
   const src = s && tileSource(songId);
   const rps = (s && s.rps) || (s && TILE_RPS[s.diff]);
-  let lap = src ? buildLap(src.melody, src.prog, rps, DIFF_SPEEDS[s.diff], src.tl, { u: src.u || 0, minTap: s.minTap || 0 }) : null;
+  let lap = src ? buildLap(src.melody, src.prog, rps, s.speeds || DIFF_SPEEDS[s.diff], src.tl, { u: src.u || 0, minTap: s.minTap || 0 }) : null;
   if (lap && !src.tl && lapSec(lap) < LAP_MIN_SEC) {
     // 짧은 곡: 두 번째는 한 옥타브 위(너무 높으면 아래)로 — 반짝이는 변주처럼
     const ns = parseMelody(src.melody);

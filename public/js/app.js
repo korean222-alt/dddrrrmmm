@@ -12740,7 +12740,8 @@ const TILE_SONGS = [
   // 🔔 2026-12-01 신곡 라 캄파넬라 (드럼 24번과 같은 곡 — charts.js LEVELS 의 extra 곡) (사용자 '피아노랑 드럼 둘 다')
   //   2026-12-01 같은 날 사용자 '피아노가 내가 알던 노래가 아니야 · 터치 안 되는 건 감안하고 더 빠르게 · 1·3 / 2·4 같이 나오게 · 낮은 폰은 경고':
   //   타일 판은 TILE_MEL[24] 따로(원곡 오른손 16분 그대로 + 왼손, 피아노 독주) · rps 5.5 · 이웃 줄 0.15초(minTap, 0.2초 규칙 예외) · heavy = 낮은 폰 경고
-  { id: 24, diff: 5, pplus: true, newUntil: '2026-12-15', tag: '🔔', rps: 5.5, minTap: 0.15, heavy: true },
+  //   같은 날 사용자 '한도 더 늘려, 마지막 단계인데도 느려' → rps 6.5(195 BPM) · 이웃 줄 0.11초 · 바퀴마다 1→1.1→1.2→1.3 (마지막 바퀴 초당 8.5줄)
+  { id: 24, diff: 5, pplus: true, newUntil: '2026-12-15', tag: '🔔', rps: 6.5, minTap: 0.11, speeds: [1, 1.1, 1.2, 1.3], heavy: true },
 ];
 
 /**
@@ -13210,7 +13211,7 @@ function tileLap(songId) {
   const s = TILE_SONGS.find((x) => x.id === songId);
   const src = s && tileSource(songId);
   const rps = (s && s.rps) || (s && TILE_RPS[s.diff]);
-  let lap = src ? buildLap(src.melody, src.prog, rps, DIFF_SPEEDS[s.diff], src.tl, { u: src.u || 0, minTap: s.minTap || 0 }) : null;
+  let lap = src ? buildLap(src.melody, src.prog, rps, s.speeds || DIFF_SPEEDS[s.diff], src.tl, { u: src.u || 0, minTap: s.minTap || 0 }) : null;
   if (lap && !src.tl && lapSec(lap) < LAP_MIN_SEC) {
     // 짧은 곡: 두 번째는 한 옥타브 위(너무 높으면 아래)로 — 반짝이는 변주처럼
     const ns = parseMelody(src.melody);
@@ -31983,8 +31984,12 @@ function lowEndDevice() {
   const ua = navigator.userAgent || '';
   const ig = ua.match(/; iOS (\d+)[_.]/);
   const ios = ua.match(/(?:iPhone|CPU) OS (\d+)[_.]/);
-  const iosMajor = ig ? +ig[1] : ios ? +ios[1] : 0;
-  if (iosMajor && iosMajor < 16) return 'ios';
+  const safariV = ua.match(/Version\/(\d+)/);
+  // 사파리 26↑ 는 주소창 정보의 iOS 숫자가 18.x 로 고정 → 사파리 버전 = iOS 버전 (deviceLabel 과 같은 방법)
+  let iosMajor = ig ? +ig[1] : ios ? +ios[1] : 0;
+  if (!ig && ios && safariV && +safariV[1] >= 26) iosMajor = +safariV[1];
+  // 🍎 2026-12-01 사용자 'iOS 27 이하면 안 눌릴 수 있다 뜨게' — 아이폰 WebKit 은 두 손가락이 겹치면 터치를 빠뜨림(두 칸 타일)
+  if (iosMajor && iosMajor <= 27) return 'ios';
   if (/Android/i.test(ua)) {
     const mem = navigator.deviceMemory;
     const cores = navigator.hardwareConcurrency;
@@ -31994,7 +31999,10 @@ function lowEndDevice() {
   if (Number(load('tileJank', 0)) >= 0.15) return 'jank';
   return '';
 }
-function openLowEnd(songId) {
+function openLowEnd(songId, why = lowEndDevice()) {
+  $('#lowend-why').innerHTML =
+    why === 'ios' ? '🍎 아이폰(iOS 27 이하)은 <b>두 칸을 같이 누르거나 빠르게 번갈아 누르면</b> 한쪽이 <b>안 눌릴 수</b> 있어요' : '📱 폰 성능에 따라 <b>터치가 씹히거나</b> 화면이 끊길 수 있어요';
+  $('#lowend-title').textContent = why === 'ios' ? '터치가 안 눌릴 수 있어요' : '이 폰에선 버벅일 수 있어요';
   $('#lowend-go').dataset.lowendGo = String(songId);
   openModal('modal-lowend');
 }
