@@ -21,7 +21,7 @@ on:
         description: 'prepare / migrate / verify / rollback'
         required: true
         type: choice
-        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, mapclean, backfill, rollback, stats-neon, stats-d1]
+        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, mapclean, backfill, rollback, stats-neon, stats-d1]
       arg:
         description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보'
         required: false
@@ -59,10 +59,10 @@ jobs:
         run: node scripts/d1-sync.mjs copy
 
       - name: 패드 기록 넣기
-        if: inputs.step == 'padfix'
+        if: inputs.step == 'padfix' || inputs.step == 'padset'
         env:
           ARG: ${{ inputs.arg }}
-        run: node scripts/d1-sync.mjs padfix
+        run: node scripts/d1-sync.mjs ${{ inputs.step }}
 
       - name: D1 오늘 쓴 줄
         if: inputs.step == 'usage'

@@ -648,6 +648,21 @@ async function main() {
     console.log(`남은 맵 ${(await d1.q(`SELECT COUNT(*) n FROM maps`))[0].n}개`);
     return;
   }
+  if (cmd === 'padset') {
+    // 🎲 패드 기록 그대로 되돌리기 (2026-12-01): ARG = JSON {igsid, level, score, grade, max_combo, at, chk} — 점수가 낮아져도 덮어씀
+    const r = JSON.parse(env.ARG || '{}');
+    const { seasonAt } = await import('../public/js/season.js');
+    console.log('전', JSON.stringify(await d1.q(`SELECT * FROM scores WHERE igsid = ? AND level = ?`, [r.igsid, r.level])));
+    await d1.q(`UPDATE scores SET score = ?, grade = ?, max_combo = ?, at = ?, chk = ? WHERE igsid = ? AND level = ?`, [r.score, r.grade, r.max_combo, r.at, r.chk, r.igsid, r.level]);
+    const sn = seasonAt().n;
+    console.log('시즌 전', JSON.stringify(await d1.q(`SELECT * FROM season_scores WHERE season = ? AND igsid = ? AND level = ?`, [sn, r.igsid, r.level])));
+    await d1.q(`UPDATE season_scores SET score = ?, at = ? WHERE season = ? AND igsid = ? AND level = ?`, [r.score, r.at, sn, r.igsid, r.level]);
+    await d1.q(`INSERT INTO settings (key, value) VALUES (?, '{}') ON CONFLICT (key) DO UPDATE SET value = '{}'`, [`cache:hall2:${sn}:pad`]);
+    console.log('후', JSON.stringify(await d1.q(`SELECT * FROM scores WHERE igsid = ? AND level = ?`, [r.igsid, r.level])));
+    const top = await d1.q(`SELECT s.score, s.at, s.chk, p.username FROM scores s LEFT JOIN players p ON p.igsid = s.igsid WHERE s.level = ? ORDER BY s.score DESC, s.at LIMIT 15`, [r.level]);
+    for (const t of top) console.log('순위', 10000000 - t.score, t.username, t.chk);
+    return;
+  }
   if (cmd === 'padfix') {
     // 🎲 패드 기록 직접 넣기 (2026-12-01, too_fast 로 막힌 진짜 기록 — 캡처 보고): ARG = "닉네임|스테이지(1부터)|시간ms|헛침|최대콤보"
     const [nick, stg, tms, mi, combo] = String(env.ARG || '').split('|');
