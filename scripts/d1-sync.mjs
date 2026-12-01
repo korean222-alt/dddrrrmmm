@@ -635,6 +635,34 @@ async function main() {
     console.log(`D1 오늘(UTC) 쓴 줄 ${when}: ${w == null ? '못 읽음' : w.toLocaleString()} / 100,000`);
     return w;
   };
+  if (cmd === 'mapfind') {
+    // 🎹 사라진 유저 맵 찾기 (2026-12-01, 읽기만): ARG = 이름·닉네임 일부(없으면 BPM 165~180) — D1(숨김·신고 포함) + Neon 예전 것
+    const a = String(env.ARG || '').replace(/'/g, '');
+    const where = a ? `(name LIKE '%${a}%' OR nick LIKE '%${a}%')` : 'bpm BETWEEN 165 AND 180';
+    const show = (r) => [r.id, r.nick, r.name, r.bpm, r.bars, r.diff, '❤' + r.likes, '신고' + r.reports, r.hidden_at ? '숨김 ' + new Date(Number(r.hidden_at)).toISOString() : '보임', new Date(Number(r.at)).toISOString()].join(' | ');
+    const cols = 'id, nick, name, bpm, bars, diff, likes, reports, hidden_at, at';
+    const dRows = await d1.q(`SELECT ${cols} FROM maps WHERE ${where} ORDER BY likes DESC LIMIT 40`);
+    console.log(`D1 (${dRows.length})`); for (const r of dRows) console.log('  ' + show(r));
+    console.log('D1 하트 많은 순 15'); for (const r of await d1.q(`SELECT ${cols} FROM maps ORDER BY likes DESC LIMIT 15`)) console.log('  ' + show(r));
+    console.log('D1 숨긴 맵'); for (const r of await d1.q(`SELECT ${cols} FROM maps WHERE hidden_at IS NOT NULL ORDER BY likes DESC LIMIT 20`)) console.log('  ' + show(r));
+    console.log(`D1 맵 전체 ${(await d1.q('SELECT COUNT(*) n FROM maps'))[0].n}개`);
+    if (neonDbConn) {
+      const have = new Set((await d1.q('SELECT id FROM maps')).map((r) => r.id));
+      const nRows = await neonDbConn.q(`SELECT ${cols} FROM maps WHERE ${where} ORDER BY likes DESC LIMIT 40`);
+      console.log(`Neon 예전 (${nRows.length}) — D1 에 없는 것 ★`); for (const r of nRows) console.log('  ' + (have.has(r.id) ? '  ' : '★ ') + show(r));
+    }
+    return;
+  }
+  if (cmd === 'mapunhide') {
+    // 🎹 신고로 숨겨진 맵 되살리기 (2026-12-01 사용자): ARG = 맵 id — 숨김 풀고 신고 기록 지움
+    const id = String(env.ARG || '').replace(/[^\w-]/g, '');
+    if (!id) return void console.log('ARG 에 맵 id 를 넣어 주세요');
+    console.log('전', JSON.stringify(await d1.q('SELECT id, nick, name, likes, reports, hidden_at FROM maps WHERE id = ?', [id])));
+    await d1.q(`DELETE FROM map_votes WHERE map_id = ? AND kind = 'report'`, [id]);
+    await d1.q('UPDATE maps SET hidden_at = NULL, reports = 0 WHERE id = ?', [id]);
+    console.log('후', JSON.stringify(await d1.q('SELECT id, nick, name, likes, reports, hidden_at FROM maps WHERE id = ?', [id])));
+    return;
+  }
   if (cmd === 'mapclean') {
     // 🎹 좋아요(❤) 1개 이하 유저 맵 지우기 (2026-11-27 사용자 요청) — 맵 + 좋아요·신고 + 맵 기록
     const ids = (await d1.q(`SELECT id FROM maps WHERE likes <= 1`)).map((r) => r.id);
