@@ -37,7 +37,7 @@ import { barEnergy, detectBeat, monoOf, songChart, songTiles } from './beatsync.
 import { seasonLeftText, BOARD_LABEL, seasonAt } from './season.js';
 import { AVATARS, avatarHtml, cleanAvatar, cleanIntro, INTRO_MAX, PROF_BGS, profBg, profBgStyle } from './avatars.js';
 import { chatWindow, chatHoursText, CHAT_MAX } from './chat.js';
-import { TILE_SONGS, TILE_DIFF, TILE_RPS, DIFF_SPEEDS, buildLap, tileSong, tileId, tileClosed, lapStars, tileLap, mapTileLap, MAP_TILE_LAPS, hasPplus, tileLevel, songTileLap } from './tiles.js';
+import { TILE_SONGS, TILE_DIFF, TILE_RPS, DIFF_SPEEDS, buildLap, tileSong, tileId, tileClosed, lapStars, tileLap, mapTileLap, MAP_TILE_LAPS, hasPplus, tileLevel, songTileLap, practiceLap, TILE_PRACTICE_RATES } from './tiles.js';
 import { TileGame } from './tilegame.js';
 import { noteTilePlay, noteDrum, questView, claimQuest, claimCommunity, communityClaimed, attView, noteAttendance } from './s2claims.js';
 import { loadSettings, saveSettings, loadBests, saveBest, load, save, remove, migrateLevelOrder, resetOldLevel18, photoSave, photoLoad, photoDelete } from './storage.js';
@@ -3168,6 +3168,7 @@ async function myTileStart() {
   tp.map = null;
   tp.room = null;
   tp.my = true;
+  tp.practice = 0;
   $('#screen-tplay').classList.remove('reel');
   show('screen-tplay');
   tpLayers(null);
@@ -5684,6 +5685,7 @@ async function studioTileStart() {
   tp.map = null;
   tp.room = null;
   tp.my = false;
+  tp.practice = 0;
   tp.gen = (tp.gen || 0) + 1;
   const scr = $('#screen-tplay');
   scr.classList.add('reel');
@@ -7373,6 +7375,7 @@ function openTileInfo(id) {
   $('#tinfo-sub').innerHTML = `${escapeHtml(song.level.composer)} ${t ? diffBadge(t.diff, true) : ''}`;
   $('#tinfo-text').textContent = TILE_INFO[id] || '';
   $('#tinfo-play').dataset.tplay = String(id);
+  $('#tinfo-practice').dataset.tsongid = String(id);
   openModal('modal-tinfo');
 }
 const tl = { filter: 'all', pick: null };
@@ -7512,22 +7515,29 @@ function tileSkin(pick = null) {
   const np = NOTE_PALETTES[key] || {};
   return { key, palette: np.c || null, fx: np.fx || null };
 }
-/** 🎹 타일 치기: songId(시즌 2 곡) 또는 map(유저 맵 타일 { id, name, data }) */
-async function tilePlay(songId = tp.song, { room = null, map = null } = {}) {
+/** 🎹 타일 치기: songId(시즌 2 곡) 또는 map(유저 맵 타일 { id, name, data })
+ *   practice = 🐢 느리게 연습 빠르기(0.5·0.7·0.85·1, 곡 판만) — 한 바퀴만·안 죽음, 판 토큰·기록·랭킹·코인·다이아·퀘스트·출석·통계 없음 */
+async function tilePlay(songId = tp.song, { room = null, map = null, practice = 0 } = {}) {
   const song = map ? null : tileSong(tileId(songId));
   const mlap = map ? mapTileLap(map.data) : null;
   if (!song && !mlap) return;
+  // 이상한 값이 오면 연습 70% 로 (랭킹 판으로 바뀌지 않게)
+  const prac = !room && !map && song && practice ? (TILE_PRACTICE_RATES.includes(Number(practice)) ? Number(practice) : 0.7) : 0;
+  const plap = prac ? practiceLap(songId, prac) : null;
+  if (prac && !plap) return;
   if (!room && song && tileTierLocked(song)) return tileTierToast(song);
   if (!room && song && tileLocked(song)) return openVerify(null);
-  // ✨ PERFECT+ 곡은 처음 한 번 시작 전에 설명 (2026-11-28 사용자)
-  if (!room && song && hasPplus(songId) && !load('pplusSeen', false)) return openPplusInfo(songId);
-  // 📱 아주 빠른 곡(heavy) + 느린 폰으로 보이면 시작 전에 한 번 경고 (2026-12-01 사용자, 앱 켜 있는 동안 곡마다 한 번)
-  if (!room && song && song.heavy && !tp.heavyOk[songId] && lowEndDevice()) return openLowEnd(songId);
+  // ✨ PERFECT+ 곡은 처음 한 번 시작 전에 설명 (2026-11-28 사용자) — 연습은 건너뜀 (처음 진짜 판 때 뜸)
+  if (!room && song && !prac && hasPplus(songId) && !load('pplusSeen', false)) return openPplusInfo(songId);
+  // 📱 아주 빠른 곡(heavy) + 느린 폰으로 보이면 시작 전에 한 번 경고 (2026-12-01 사용자, 앱 켜 있는 동안 곡마다 한 번) — 연습은 안 죽어서 건너뜀
+  if (!room && song && !prac && song.heavy && !tp.heavyOk[songId] && lowEndDevice()) return openLowEnd(songId);
   if (!map) tp.song = songId;
   tp.map = map;
   tp.room = room;
   tp.my = false;
   tp.vsDone = false;
+  tp.practice = prac;
+  tp.pracAfter = null;
   // 판은 하나만 (두 번 누르면 판이 둘 생겨 노래가 겹쳐 들리던 것, 2026-11-27)
   const gen = (tp.gen = (tp.gen || 0) + 1);
   stopTilePreview();
@@ -7543,7 +7553,7 @@ async function tilePlay(songId = tp.song, { room = null, map = null } = {}) {
   if (audio.orchOn) audio.loadOrch().catch(() => {});
   // 랭킹에 올릴 수 있는 사람만 판 토큰 (요청 아끼기). 시즌 2 를 열기 전엔 서버가 기록을 안 올림(미리보기)
   tp.runToken = null;
-  if (song && !room && state.api && state.api.mode === 'server' && isConfirmed()) {
+  if (song && !room && !prac && state.api && state.api.mode === 'server' && isConfirmed()) {
     try {
       // 🎟 기록을 못 넘어 안 올린 판의 토큰을 그대로 다시 씀 (같은 곡 · 그 뒤 다른 판 토큰을 안 받았을 때 · 30분 안) → 서버 요청 없음
       const k = tp.keep;
@@ -7584,10 +7594,23 @@ async function tilePlay(songId = tp.song, { room = null, map = null } = {}) {
     : null;
   tp.vsName = vs ? vs.name : null;
   const hue = song ? TILE_HUES[(song.order - 1) % TILE_HUES.length] : 220;
-  const g = new TileGame({ audio, canvas: $('#tp-canvas'), songId: song ? songId : 0, lap: mlap, skin: tileSkin(), hue, onEnd: (r) => tileEnd(r), onDeath: room || map ? null : (info) => tileDeath(info), invincible: !!(map && map.mode === 'tfree'), maxLaps: room ? VS_LAPS : map ? MAP_TILE_LAPS : undefined, vs });
+  const g = new TileGame({
+    audio,
+    canvas: $('#tp-canvas'),
+    songId: song ? songId : 0,
+    lap: mlap || plap,
+    skin: tileSkin(),
+    hue,
+    onEnd: (r) => tileEnd(r),
+    onDeath: room || map || prac ? null : (info) => tileDeath(info),
+    invincible: !!(map && map.mode === 'tfree') || !!prac,
+    maxLaps: room ? VS_LAPS : map ? MAP_TILE_LAPS : prac ? 1 : undefined,
+    practice: prac,
+    vs,
+  });
   if (isLocalDev()) window.__tg = g; // 내 컴퓨터에서 시험할 때만
   tp.game = g;
-  trackPlayStart(song ? tileId(songId) : UM_ID);
+  if (!prac) trackPlayStart(song ? tileId(songId) : UM_ID);
   // 대결: 서버가 정한 시각에 같이 시작 (그때까지는 'VS 상대' 화면). 혼자면 맨 아래 「시작」 타일을 누르면 시작
   g.start(room ? Math.max(0.35, (room.startAt - Date.now()) / 1000) : 0);
 }
@@ -7675,7 +7698,12 @@ function tileGiveUp() {
   if (tp.game) tp.game.giveUp();
 }
 function tilePause() {
-  if (tp.game && tp.game.pause()) tpLayers('tp-paused');
+  if (tp.game && tp.game.pause()) {
+    const b = $('#tp-practice-p');
+    b.hidden = !tileCanPractice();
+    b.textContent = tp.practice ? '🐢 빠르기 바꾸기' : '🐢 느리게 연습';
+    tpLayers('tp-paused');
+  }
 }
 /** 타일 판에서 나가기: 유저 맵이면 맵 목록(만들던 중이면 만들기), 아니면 곡 목록 */
 function tileBack() {
@@ -7713,6 +7741,8 @@ async function tileEnd(r) {
   tp.last = r;
   // 📱 이 폰이 판 도중 얼마나 버벅였나 (10초 넘게 친 판만) → 다음에 빠른 곡 누를 때 경고 (lowEndDevice)
   if (r && r.frames > 600) save('tileJank', Math.round(r.jank * 1000) / 1000);
+  // 🐢 느리게 연습: 기록·랭킹·코인·다이아·퀘스트·출석·통계 하나도 안 건드리고 결과만
+  if (r && r.practice) return tilePracticeEnd(r);
   const room = tp.room;
   const map = tp.map;
   // ⚔️ 대결: 내 결과를 상대에게
@@ -7750,6 +7780,9 @@ async function tileEnd(r) {
   $('#tp-res-maprank').hidden = !map;
   $('[data-action="tp-rank"]').hidden = !!map;
   $('#tp-res-vs').hidden = !room;
+  $('#tp-res-stars').hidden = false;
+  $('#tp-res-prac').hidden = true;
+  tileResPracBtns(false);
   if (room) renderTileVs();
   const gifts = [];
   if (coins > 0) gifts.push(`🪙 +${fmt(coins)}${r.partyCoins ? ` <small>(코인 파티 ${fmt(map ? Math.floor(r.partyCoins / 2) : r.partyCoins)})</small>` : ''}`);
@@ -7759,16 +7792,14 @@ async function tileEnd(r) {
   $('#tp-res-gift').innerHTML = gifts.join(' · ');
   tpLayers('tp-over');
   refreshCoins();
-  // 점수 숫자 올라가기
-  const el = $('#tp-res-score');
-  const t0 = performance.now();
-  const step = () => {
-    const k = Math.min(1, (performance.now() - t0) / 900);
-    el.textContent = fmt(Math.round(r.tiles * (1 - Math.pow(1 - k, 3))));
-    if (k < 1 && !$('#tp-over').hidden) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  tileResScore(r);
   if (r.complete || r.stars >= 3) setTimeout(() => audio.sfxFile('cheer', 0.6), 1400);
+  // 💔 죽었을 때 창에서 「🐢 느리게 연습」 → 이 판 결과(코인·기록)는 그대로 처리한 뒤 빠르기 고르는 창
+  if (tp.pracAfter != null) {
+    const s = tp.pracAfter;
+    tp.pracAfter = null;
+    if (!room && !map) openTilePractice(s);
+  }
   if (room) return; // 대결 판은 랭킹 없음
   if (map) return tileMapRank(map, r);
   // 🏆 시즌 2 랭킹에 올리기
@@ -7823,6 +7854,69 @@ async function tileEnd(r) {
     say('랭킹에 못 올렸어요. 다음 판에 다시 해 볼게요');
   }
 }
+/** 결과 카드 점수 숫자 올라가기 */
+function tileResScore(r) {
+  const el = $('#tp-res-score');
+  const t0 = performance.now();
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t0) / 900);
+    el.textContent = fmt(Math.round(r.tiles * (1 - Math.pow(1 - k, 3))));
+    if (k < 1 && !$('#tp-over').hidden) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ----- 🐢 타일 느리게 연습 (2026-12-01 DM '피아노도 속도조절 연습 기능 추가해 주세요') -----
+//   곡 판만 (대결·유저 맵·최신곡·영상 찍기 X). 빠르기 고르는 창 = 곡 표지 창·일시정지·죽었을 때 창·결과 카드에서
+const tpr = { song: null };
+const tileCanPractice = () => !tp.room && !tp.map && !tp.my && !state.studio.active && !!tileSong(tileId(tp.song));
+/** 결과 카드 아래 버튼: 연습 판이면 「빠르기 바꾸기」 + 「원래대로 도전」, 아니면 「느리게 연습」 하나 */
+function tileResPracBtns(prac) {
+  const b = $('#tp-practice-r');
+  b.hidden = !tileCanPractice();
+  b.textContent = prac ? '🐢 빠르기 바꾸기' : '🐢 느리게 연습';
+  $('#tp-real').hidden = !prac || b.hidden;
+}
+function openTilePractice(songId = tp.song) {
+  const song = tileSong(tileId(songId));
+  if (!song) return;
+  if (tileTierLocked(song)) return tileTierToast(song);
+  if (tileLocked(song)) return openVerify(null);
+  const lap = tileLap(songId);
+  if (!lap) return;
+  tpr.song = songId;
+  $('#tpr-song').textContent = `${song.order}. ${song.level.name}`;
+  // 지금 연습 중인 그 곡이면 고른 빠르기 표시
+  const cur = tp.practice && tp.song === songId ? tp.practice : 0;
+  $$('#modal-tpractice [data-trate]').forEach((b) => {
+    const r = Number(b.dataset.trate);
+    b.querySelector('small').textContent = `${Math.round(lap.bpm * r)} BPM`;
+    b.classList.toggle('on', r === cur);
+  });
+  openModal('modal-tpractice');
+}
+/** 🐢 연습 판 결과: 점수·PERFECT·놓침·헛침만 (별·다이아·최고 기록·랭킹·코인 없음) */
+function tilePracticeEnd(r) {
+  const song = tileSong(tileId(r.songId));
+  $('#tp-res-song').textContent = `🐢 연습 ${Math.round(r.practice * 100)}%${song ? ` · ${song.order}. ${song.level.name}` : ''}`;
+  $('#tp-res-stars').innerHTML = '';
+  $('#tp-res-stars').hidden = true;
+  $('#tp-res-new').hidden = true;
+  $('#tp-res-rank').hidden = true;
+  $('#tp-res-prac').hidden = false;
+  $('#tp-res-stats').innerHTML = `<div><b>${r.perfect || 0}</b><small>PERFECT</small></div><div><b>${r.maxCombo}</b><small>최대 연속</small></div><div><b>${r.missed || 0}</b><small>놓침</small></div><div><b>${r.wrong || 0}</b><small>헛침</small></div>`;
+  $('#tp-res-gift').hidden = true;
+  $('#tp-res-gift').innerHTML = '';
+  $('#tp-res-vs').hidden = true;
+  $('#tp-res-maprank').hidden = true;
+  $('#tp-res-btns').hidden = false;
+  $('[data-action="tp-rank"]').hidden = false;
+  tileResPracBtns(true);
+  tpLayers('tp-over');
+  tileResScore(r);
+  if (!r.missed && !r.wrong) setTimeout(() => audio.sfxFile('cheer', 0.6), 900);
+}
+
 /** 🎹 유저 맵 타일: 1~3등 (판마다 요청 1번, 만들면서 쳐 본 판은 안 올림) */
 function tileMapRank(map, r) {
   const ol = $('#tp-res-maptop');
@@ -9024,7 +9118,29 @@ const ACTIONS = {
     tpLayers(null);
     if (tp.game) tp.game.resume();
   },
-  'tp-again': () => (tp.my ? myTileStart() : tp.map ? tilePlay(0, { map: tp.map }) : tilePlay(tp.song)),
+  'tp-again': () => (tp.my ? myTileStart() : tp.map ? tilePlay(0, { map: tp.map }) : tilePlay(tp.song, { practice: tp.practice || 0 })),
+  // 🐢 타일 느리게 연습
+  'tile-practice': () => (tileCanPractice() ? openTilePractice(tp.song) : toast('이 판은 연습 모드가 없어요')),
+  'tile-practice-song': (el) => {
+    closeModal('modal-tinfo');
+    openTilePractice(Number(el.dataset.tsongid) || tp.song);
+  },
+  'tile-die-practice': () => {
+    // 이 판 결과(코인·기록)는 그대로 처리 → 결과 카드 위에 빠르기 고르는 창
+    if (!tp.game || tp.game.state !== 'dead') return;
+    tp.pracAfter = tp.song;
+    tileGiveUp();
+  },
+  'tpractice-go': (el) => {
+    const rate = Number(el.dataset.trate);
+    const id = tpr.song;
+    closeModal('modal-tpractice');
+    if (id == null || !TILE_PRACTICE_RATES.includes(rate)) return;
+    tpLayers(null);
+    tilePlay(id, { practice: rate });
+  },
+  'tpractice-close': () => closeModal('modal-tpractice'),
+  'tp-real': () => tilePlay(tp.song),
   'tp-exit': () => {
     if (tp.room && state.roomClient.active) {
       state.roomClient.send({ final: { score: tp.game ? tp.game.score : 0, stars: 0, grade: '', failed: true, died: true, maxCombo: 0, accuracy: 0 } }, true);
@@ -9608,7 +9724,8 @@ function bindActions() {
   // 모달 바깥 탭 → 닫기 (일시정지 모달 제외)
   $$('.modal').forEach((m) =>
     m.addEventListener('click', (e) => {
-      if (e.target !== m || m.id === 'modal-pause' || m.id === 'modal-continue' || m.id === 'modal-vsend' || m.id === 'modal-ad' || (m.id === 'modal-calibrate' && calib.required)) return;
+      // 💔 타일 죽었을 때 창도 (바깥 누르면 창만 닫혀 판이 멈춘 채 남았음, 2026-12-01)
+      if (e.target !== m || m.id === 'modal-pause' || m.id === 'modal-continue' || m.id === 'modal-tiledie' || m.id === 'modal-vsend' || m.id === 'modal-ad' || (m.id === 'modal-calibrate' && calib.required)) return;
       m.hidden = true;
     })
   );

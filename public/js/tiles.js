@@ -557,6 +557,23 @@ export function tileLap(songId) {
   return lap;
 }
 
+/** 🐢 타일 느리게 연습 빠르기 (2026-12-01 DM '피아노도 속도조절 연습 기능') */
+export const TILE_PRACTICE_RATES = [0.5, 0.7, 0.85, 1];
+/**
+ * 🐢 느리게 연습 판: 그 곡과 똑같은 타일·줄을 rate 배 빠르기로, 한 바퀴(곡 하나)만 · 바퀴마다 안 빨라짐
+ *   (TileGame 이 maxLaps 1 로 쓰면 코인 파티·다이아 바퀴 없음). 곡 판 캐시(_laps)는 건드리지 않고 새 물건으로
+ */
+export function practiceLap(songId, rate) {
+  const lap = tileLap(songId);
+  const r = Number(rate);
+  if (!lap || !TILE_PRACTICE_RATES.includes(r)) return null;
+  const out = { ...lap, bpm: lap.bpm * r, speeds: [1], practice: r };
+  // 원래 빠르기로 잰 타일 시각·만점이라 뺌
+  delete out.tiles;
+  delete out.points;
+  return out;
+}
+
 /** 🎹 유저 맵(타일) → 한 바퀴. 빠르기는 맵 BPM 을 초당 줄로 바꿔 2.6~5 사이로 */
 export function mapTileLap(map) {
   if (!map || !Array.isArray(map.melody)) return null;

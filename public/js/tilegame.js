@@ -100,7 +100,10 @@ export class TileGame {
    *           maxLaps?:number, skin?:object, vs?:{ name:string, other:()=>({score,lives,done}|null), onLive?:(live)=>void } }} o
    *   lap 을 주면 그걸로 (유저 맵 타일), 아니면 songId 의 곡
    */
-  constructor({ audio, canvas, songId = 0, lap = null, onEnd, onLap, onDeath = null, invincible = false, maxLaps = MAX_LAPS, vs = null, skin = null, hue = null, auto = false, mute = false, reel = null, dpr = null, songAudio = null }) {
+  constructor({ audio, canvas, songId = 0, lap = null, onEnd, onLap, onDeath = null, invincible = false, maxLaps = MAX_LAPS, vs = null, skin = null, hue = null, auto = false, mute = false, reel = null, dpr = null, songAudio = null, practice = 0 }) {
+    // 🐢 느리게 연습 (2026-12-01): practice = 빠르기(0.5~1) — 안 죽음 · 코인 안 보임 · 하트·코인 대신 「연습 70%」 (lap 은 practiceLap 으로 받음)
+    this.practice = practice > 0 ? practice : 0;
+    if (this.practice) invincible = true;
     // 🎵 songAudio = { buf, offset }: 노래 파일을 판 내내 틂 (최신곡으로 치기·영상 찍기 타일), offset = 바퀴 첫 칸의 노래 시각(초)
     this.songAudio = songAudio && songAudio.buf ? songAudio : null;
     // 🎬 auto = 저절로 PERFECT 로 침 (영상 찍기 자동 연주·상점 미리보기), mute = 소리 없음(상점 미리보기), reel = 릴스 문구 { top, bottom, label }
@@ -1005,6 +1008,7 @@ export class TileGame {
   }
 
   _dropCoins(lane, n, y = this.judgeY) {
+    if (this.practice) return; // 🐢 연습 판은 코인 없음 → 튀는 코인도 안 그림
     const rt = performance.now() / 1000;
     const u = this.laneW * 0.42;
     for (let i = 0; i < n; i++) {
@@ -1119,6 +1123,7 @@ export class TileGame {
       per: this.lapEnd[0],
       complete: this.lapsDone >= this.maxLaps,
       died: this.hearts <= 0,
+      practice: this.practice || 0,
       won: this.won || null,
       frames: this.frames || 0,
       jank: this.frames ? (this.slowFrames || 0) / this.frames : 0,
@@ -1844,8 +1849,30 @@ export class TileGame {
     g.fillStyle = sg;
     g.fillText(sTxt, 0, 0);
     g.restore();
-    // 🪙 코인 (오른쪽, 일시정지 버튼 밑): 반투명 하얀 칩 — 코인이 생기면 톡 커짐
     const cy = Math.max(78, H * 0.105);
+    // 🐢 연습 판: 코인·하트 대신 오른쪽에 「연습 70%」 칩만 (코인·목숨이 없는 판, 화면 글자엔 이모지 안 씀)
+    if (this.practice) {
+      const pTxt = `연습 ${Math.round(this.practice * 100)}%`;
+      g.save();
+      g.font = font(Math.min(18, W * 0.046));
+      g.textAlign = 'right';
+      g.textBaseline = 'middle';
+      const tw = g.measureText(pTxt).width;
+      g.fillStyle = 'rgba(255,255,255,0.26)';
+      rr(g, W - 14 - tw - 16, cy - 15, tw + 24, 30, 15);
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.65)';
+      g.lineWidth = 1.2;
+      g.stroke();
+      g.shadowColor = 'rgba(40,20,90,0.3)';
+      g.shadowBlur = 4;
+      g.fillStyle = '#fff';
+      g.fillText(pTxt, W - 14 - 4, cy + 1);
+      g.restore();
+      if (this.vs) this._drawVs(g, cy + 24);
+      return;
+    }
+    // 🪙 코인 (오른쪽, 일시정지 버튼 밑): 반투명 하얀 칩 — 코인이 생기면 톡 커짐
     const cTxt = Math.round(this.coinShown).toLocaleString();
     g.save();
     g.font = disp(Math.min(18, W * 0.046), 600);
