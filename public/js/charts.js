@@ -1093,7 +1093,70 @@ export const LEVELS = [
     kick: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     bars: null, // 아래 LEVELS 다음에 멜로디로 만듦 (tapBars)
   },
+  // ---------------------------------------------------------------
+  // 🔔 신곡 (extra): 본편 1~18 순서 밖 (총 등수·무제한·멀티 대결엔 안 들어감, 앞 단계 안 깨도 열림) — 2026-12-01 사용자 '라 캄파넬라 피아노·드럼 둘 다'
+  //   같은 곡이 🎹 타일 곡(TILE_SONGS id 24)도 됨
+  // ---------------------------------------------------------------
+  {
+    // 리스트 「파가니니 대연습곡」 3번 라 캄파넬라 (1851년, 리스트 1886년 사망 → 퍼블릭 도메인). 올림사단조
+    //   원곡 6/8박자 한 마디 → 우리 한 마디(16칸): 점4분 한 묶음 = 8칸 (4분+8분 → 6+2, 8분 셋 → 4+2+2)
+    //   멜로디 음은 원곡 그대로(종소리 D#은 빼고 노래 줄만). 마지막은 원곡 끝부분처럼 반음씩 올라가 D# 종으로
+    //   채보: 8분 칸에만 콩(엄지 번갈아 0.25초) · 쌍은 정박만 · 16분 번갈아는 15마디 오르막 한 번 (tasks/채보-만들때-주의.md)
+    id: 24,
+    extra: true,
+    name: '라 캄파넬라',
+    composer: '리스트',
+    tagline: '신곡! · 종소리 D#이 울리는 피아노 끝판왕 · 챙·쿵·짝·츠',
+    difficulty: 4,
+    bpm: 120,
+    theme: 'hall', // 공연장 맵
+    newUntil: '2026-12-15',
+    song: {
+      prog: ['D#', 'G#m', 'G#m D#', 'D#7', 'G#m D#7', 'D# G#m', 'G#m D#', 'D#7', 'G#m D#', 'G#m', 'G#m D#', 'D#7', 'G#m D#7', 'G#m D#', 'D#7', 'G#m'],
+      hat: '................',
+      bass: 'x.......x.......',
+      chord: '....x.x.....x.x.',
+      melody: [
+        'D#6:8 D#6:4 D#6:4', // 🔔 종소리
+        'D#6:6 D#5:2 D#6:6 C#6:2',
+        'B5:6 A#5:2 G#5:4 G5:2 G#5:2',
+        'A#5:2 D#5:6 E5:4 D#5:2 C#5:2',
+        'B4:6 A#4:2 G#4:4 G4:2 G#4:2',
+        'A#4:4 D#4:2 D#5:2 D#6:6 C#6:2',
+        'B5:6 A#5:2 G#5:4 G5:2 G#5:2',
+        'A#5:2 D#5:6 E5:4 D#5:2 C#5:2',
+        'D#5:2 G#5:2 B5:2 D#6:2 D#5:2 G5:2 A#5:2 D#6:2',
+        'G#5:6 D#5:2 D#6:6 C#6:2',
+        'B5:6 A#5:2 G#5:4 G5:2 G#5:2',
+        'A#5:2 D#5:6 E5:4 D#5:2 C#5:2',
+        'B4:6 A#4:2 G#4:4 G4:2 G#4:2',
+        'D#5:2 G#5:2 B5:2 D#6:2 D#5:2 G5:2 A#5:2 D#6:2',
+        'A5:2 A#5:2 B5:2 C6:2 C#6:2 D6:2 D#6:4',
+        'D#6:4 B5:2 D#5:2 G#5:8',
+      ],
+    },
+    bars: [
+      'C.......H...H...', // 🔔 종소리
+      'K.H.H.S.K.H.H.S.',
+      'X...H.S.K.H.K.S.',
+      'K.S.H.H.K.H.K.S.',
+      'B...H.S.K.H.K.S.',
+      'K.S.K.S.X...H.S.',
+      'X...H.S.K.H.K.S.',
+      'K.S.H.H.K.H.K.S.',
+      'K.H.K.S.K.H.K.S.',
+      'B...H.S.X...H.S.',
+      'X...H.S.K.H.K.S.',
+      'K.S.K.H.K.H.K.S.',
+      'B...H.S.K.H.K.S.',
+      'K.S.K.S.K.S.K.S.',
+      'K.S.K.S.KSKS..C.',
+      'X...B...X.......',
+    ],
+  },
 ];
+/** 본편 밖 곡 (🎄 이벤트·🎭 장거리·🔔 신곡): 앞 단계 안 깨도 열림, 총 등수·무제한·멀티 대결 밖 */
+export const isSideLevel = (l) => !!(l && (l.xmas || l.long || l.extra));
 
 /** 🎭 tapMelody 곡의 채보: 멜로디 음마다 S(오른쪽 = 멜로디), kick 에 따라 K(왼쪽 쿵), 겹치면 B */
 export function tapBars(melody, kick = []) {
@@ -1498,14 +1561,15 @@ export function isClearBest(best) {
   return !!best && (best.stars || 0) >= 1;
 }
 /** 본편 마지막 단계 (🎄 이벤트 곡은 본편 순서 밖). 총 등수는 1~이 단계까지만 합침 */
-export const LAST_LEVEL_ID = LEVELS.filter((l) => !l.xmas && !l.long).at(-1).id;
+export const LAST_LEVEL_ID = LEVELS.filter((l) => !isSideLevel(l)).at(-1).id;
 /** 본편 단계 (총 등수·무제한·빠른 대결) */
-export const MAIN_LEVELS = LEVELS.filter((l) => !l.xmas && !l.long);
+export const MAIN_LEVELS = LEVELS.filter((l) => !isSideLevel(l));
 /** 화면에 보일 단계 이름: '5단계' / 이벤트 곡은 '🎄 크리스마스 이벤트' */
 export function levelLabel(lv) {
   const l = typeof lv === 'object' && lv ? lv : getLevel(lv);
   if (l && l.xmas) return '🎄 크리스마스 이벤트';
   if (l && l.long) return '🎭 장거리';
+  if (l && l.extra) return '🔔 신곡';
   return `${l ? l.id : lv}단계`;
 }
 
@@ -1531,7 +1595,7 @@ export function isUnlocked(levelId, bests) {
   if (base) return isClearBest(bests[base.id]);
   if (levelId >= 1 && levelId <= FREE_LEVELS) return true;
   // 🎄 캐롤 단계는 앞 단계를 안 깼어도 바로 (잠금은 isClosed: 팔로워 인증)
-  if (getLevel(levelId)?.xmas || getLevel(levelId)?.long) return true;
+  if (isSideLevel(getLevel(levelId))) return true;
   const prev = prevOpenId(levelId);
   if (prev === null || isClearBest(bests[prev])) return true;
   const lv = getLevel(levelId);

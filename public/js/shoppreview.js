@@ -5,7 +5,7 @@
 import { Renderer, applyNoteColors, LANE } from './render.js';
 import { buildKit } from './kit3d.js';
 import { THEMES, SHOP_KITS } from './themes.js';
-import { LEVELS, LAST_LEVEL_ID, levelLanes, buildNotes, tempoOf, COUNT_IN_BARS } from './charts.js';
+import { LEVELS, LAST_LEVEL_ID, levelLanes, buildNotes, tempoOf, COUNT_IN_BARS, isSideLevel } from './charts.js';
 import { TileGame } from './tilegame.js';
 import { TILE_SONGS } from './tiles.js';
 
@@ -13,7 +13,7 @@ let cur = null; // { r, raf, cv }
 
 /** 4줄(쿵·짝·하이햇·크래시)이 다 나오는 단계 하나 */
 function sampleLevel() {
-  const ok = LEVELS.filter((l) => l.id >= 5 && l.id <= LAST_LEVEL_ID && !l.long && !l.xmas && levelLanes(l).length >= 4);
+  const ok = LEVELS.filter((l) => l.id >= 5 && l.id <= LAST_LEVEL_ID && !isSideLevel(l) && levelLanes(l).length >= 4);
   return ok[0] || LEVELS.find((l) => l.id === 4) || LEVELS[0];
 }
 

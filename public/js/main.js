@@ -635,8 +635,8 @@ function renderLevels() {
     renderLongLevels();
     return;
   }
-  // 🎄 크리스마스 이벤트 곡은 맨 위에
-  const list = [...LEVELS.filter((l) => l.xmas), ...LEVELS.filter((l) => !l.xmas && !l.long)].map((lv) => {
+  // 🔔 신곡 → 🎄 크리스마스 이벤트 곡 → 본편
+  const list = [...LEVELS.filter((l) => l.extra), ...LEVELS.filter((l) => l.xmas), ...MAIN_LEVELS].map((lv) => {
     const prevLock = !isUnlocked(lv.id, bests);
     const closed = closedLocked(lv.id);
     const vLock = verifyLocked(lv.id);
@@ -652,9 +652,9 @@ function renderLevels() {
         ? `${starsHTML(b.stars || 0, 'sm')}<span>${fmt(b.score)}</span>`
         : `${starsHTML(0, 'sm')}<span>NEW</span>`;
     const fresh = lv.newUntil && Date.now() < Date.parse(`${lv.newUntil}T23:59:59+09:00`);
-    return `${groupHeadHTML(lv.id)}<button class="level-card ${locked ? 'locked' : ''} ${lv.boss ? 'boss' : ''} ${lv.xmas ? 'xmas' : ''} ${lv.extreme ? 'extreme' : ''}" data-level="${lv.id}">
+    return `${lv.extra ? '' : groupHeadHTML(lv.id)}<button class="level-card ${locked ? 'locked' : ''} ${lv.boss ? 'boss' : ''} ${lv.xmas ? 'xmas' : ''} ${lv.extra ? 'extra' : ''} ${lv.extreme ? 'extreme' : ''}" data-level="${lv.id}">
       ${fresh ? '<span class="newtag">NEW</span>' : ''}
-      <div class="lv">${lv.xmas ? `<span class="ev">${icon('tree', true)}<small>이벤트</small></span>` : `<span>${lv.id}<small>단계</small></span>`}</div>
+      <div class="lv">${lv.extra ? '<span class="ev">🔔<small>신곡</small></span>' : lv.xmas ? `<span class="ev">${icon('tree', true)}<small>이벤트</small></span>` : `<span>${lv.id}<small>단계</small></span>`}</div>
       <div class="info"><h4>${lv.name} <small>${lv.composer}</small></h4><p>${lv.tagline}</p>${diffHTML(lv.difficulty)}${lv.extreme ? '<span class="extreme-chip">☠ 게임에서 제일 어려움</span>' : ''}</div>
       <div class="meta">${meta}</div>
     </button>`;
@@ -1807,7 +1807,7 @@ function renderRankTabs() {
       ? tab('hall-stage', BOARD_LABEL.stage) + tab('hall-endless', BOARD_LABEL.endless)
       : mode === 'endless'
         ? tab(ENDLESS_ID, '♾️ 그리그') + MAIN_LEVELS.filter((l) => !closedLocked(levelEndlessId(l.id))).map((l) => tab(levelEndlessId(l.id), `${l.id}단계 ∞`)).join('')
-        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : `${l.id}단계`)).join('');
+        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : l.extra ? '🔔 신곡' : `${l.id}단계`)).join('');
   const sel = $('#rank-tabs [aria-selected="true"]');
   if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
@@ -7335,7 +7335,7 @@ function diffBadge(d, mini = false) {
 /** 곡 표지: 곡마다 색이 다른 그라데이션 + 내려오는 타일 무늬 + 음표 */
 const TILE_HUES = [28, 340, 200, 265, 150, 12, 300, 185, 45, 230, 320, 95, 255, 5, 170, 280, 210, 355, 120];
 /** 🖼 곡 표지 그림 (2026-11-27 사용자, ElevenLabs 3D 쿵콩이·짝콩이) + 표지 누르면 곡 설명 */
-const COVER_V = 1;
+const COVER_V = 2;
 const TILE_INFO = {
   1: '프랑스 민요 「아, 어머니께 말씀드릴게요」 멜로디예요. 모차르트가 이 노래로 변주곡을 만들었고, 영어 동요 「Twinkle Twinkle Little Star」 로 전 세계에 퍼졌어요.',
   2: '베토벤 교향곡 9번 마지막 악장의 합창 멜로디예요. 귀가 거의 들리지 않던 베토벤이 완성한 곡으로, 지금은 유럽연합의 노래이기도 해요.',
@@ -7355,6 +7355,7 @@ const TILE_INFO = {
   16: '모차르트가 세상을 떠나기 3년 전에 쓴 교향곡이에요. 모차르트 교향곡 중 드물게 단조라서 쓸쓸하면서도 급한 느낌이에요.',
   17: '멕시코 민요로, 「바퀴벌레」 라는 뜻이에요. 멕시코 혁명 때 가사를 바꿔 가며 널리 불렀어요.',
   18: '베토벤이 1810년쯤 쓴 피아노 소품이에요. 「엘리제」 가 누구인지는 지금도 수수께끼예요. 악보 글씨를 「테레제」 로 잘못 읽었다는 이야기도 있어요.',
+  24: '리스트가 1851년에 낸 「파가니니 대연습곡」 3번이에요. 「캄파넬라」 는 이탈리아어로 「작은 종」 이라는 뜻이고, 높은 D# 음이 종처럼 계속 울려요. 피아노 곡 중에서도 손꼽히게 어려운 곡이에요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   101: '비발디가 1725년에 낸 바이올린 협주곡 「사계」 중 봄 1악장이에요. 악보에 봄을 노래하는 시를 적어 두었고, 중간에 바이올린이 새소리를 흉내 내요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
 };
 /** 🌸 신곡 (newUntil 날짜까지, 한국 시간): 오늘의 노래 자리에 먼저 · 곡 줄에 신곡 딱지 */
@@ -7384,7 +7385,8 @@ function tileToday() {
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   let h = 0;
   for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const fresh = open.find(tileIsNew);
+  // 신곡이 여럿이면 가장 늦게 나온 것(newUntil 늦은 것) 먼저
+  const fresh = open.filter(tileIsNew).sort((a, b) => b.newUntil.localeCompare(a.newUntil))[0];
   if (fresh) return fresh;
   return (open.length ? open : TILE_SONGS)[h % (open.length || TILE_SONGS.length)];
 }
@@ -7401,7 +7403,7 @@ function renderTiles() {
   const hst = bestStars(hb);
   $('#tl-hero').innerHTML = `<button class="tl-hero-card" data-tplay="${hot.id}" style="--h:${TILE_HUES[hi % TILE_HUES.length]}">
       <span class="tl-hero-fall"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? '🌸 신곡 · ✨ PERFECT+' : '오늘의 노래 · 시즌 2 랭킹 중'}</span>
+      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? `${hot.tag || '🌸'} 신곡 · ✨ PERFECT+` : '오늘의 노래 · 시즌 2 랭킹 중'}</span>
       <b class="tl-hero-name">${escapeHtml(hs.level.name)}</b>
       <small class="tl-hero-sub">${escapeHtml(hs.level.composer)} ${diffBadge(hot.diff, true)}${hb ? ` · 내 최고 ${fmt(hb.tiles)}` : ''}</small>
       <span class="tl-hero-stars">${tileStarsHtml(hst.stars, hst.gems)}</span>

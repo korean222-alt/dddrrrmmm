@@ -7,8 +7,8 @@ import { sign, unsign } from '../server/session.js';
 test('채보: 모든 마디가 16칸, 허용 문자만', () => {
   // 본편은 1번부터 빈틈없이. 🎄 이벤트 곡은 본편 뒤 번호 (18·20 은 뺀 찬송가 자리라 안 씀)
   // 🎭 장거리 곡도 본편 밖 (본편 뒤 번호)
-  LEVELS.filter((l) => !l.xmas && !l.long).forEach((lv, i) => assert.equal(lv.id, i + 1));
-  for (const ev of LEVELS.filter((l) => l.xmas || l.long)) assert.ok(ev.id > LEVELS.filter((l) => !l.xmas && !l.long).length && ![18, 20].includes(ev.id), `이벤트 곡 번호 ${ev.id}`);
+  LEVELS.filter((l) => !l.xmas && !l.long && !l.extra).forEach((lv, i) => assert.equal(lv.id, i + 1));
+  for (const ev of LEVELS.filter((l) => l.xmas || l.long || l.extra)) assert.ok(ev.id > LEVELS.filter((l) => !l.xmas && !l.long && !l.extra).length && ![18, 20].includes(ev.id), `이벤트 곡 번호 ${ev.id}`);
   LEVELS.forEach((lv) => {
     for (const bar of lv.bars) assert.match(bar, /^[KSHCTBJXY.]{16}$/, `Lv.${lv.id} ${bar}`);
     for (const k of ['hat', 'bass', 'chord']) assert.equal(lv.song[k].length, 16, `Lv.${lv.id} song.${k}`);
@@ -39,7 +39,7 @@ test('악기: 1~9단계 킥·스네어, 10단계 +하이햇, 13단계 +크래시
   assert.equal(LEVELS[12].newInstrument, CRASH);
   // 난이도는 단계가 올라갈수록 같거나 높아짐
   // (🎄 캐롤 단계는 본편 순서 밖이라 뺌)
-  const main = LEVELS.filter((l) => !l.xmas && !l.long);
+  const main = LEVELS.filter((l) => !l.xmas && !l.long && !l.extra);
   for (let i = 1; i < main.length; i++) assert.ok(main[i].difficulty >= main[i - 1].difficulty, `Lv.${i + 1} 난이도`);
   // 같은 엄지 레인(킥/크래시, 스네어/하이햇)에 동시 노트가 없어야 함
   for (const lv of LEVELS) {
@@ -59,7 +59,7 @@ test('🎄 이벤트 곡: 깨도 같은 난이도 본편 단계가 열리지 않
   for (const lv of ev) {
     assert.ok(isUnlocked(lv.id, {}), `이벤트 ${lv.id} 바로 열림`);
     const bests = { [lv.id]: { stars: 3 } };
-    for (const m of LEVELS.filter((l) => !l.xmas && !l.long && l.id > 3 && l.difficulty === lv.difficulty)) assert.ok(!isUnlocked(m.id, bests), `이벤트 ${lv.id} → ${m.id}단계`);
+    for (const m of LEVELS.filter((l) => !l.xmas && !l.long && !l.extra && l.id > 3 && l.difficulty === lv.difficulty)) assert.ok(!isUnlocked(m.id, bests), `이벤트 ${lv.id} → ${m.id}단계`);
     assert.ok(!tierOf(lv.id).some((id) => getLevelXmas(id)), '난이도 묶음에 이벤트 곡 없음');
   }
   function getLevelXmas(id) {
