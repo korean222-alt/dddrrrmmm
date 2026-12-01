@@ -21,7 +21,7 @@ on:
         description: 'prepare / migrate / verify / rollback'
         required: true
         type: choice
-        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, mapclean, backfill, rollback, stats-neon, stats-d1]
+        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, mapfind, mapclean, backfill, rollback, stats-neon, stats-d1]
       arg:
         description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보'
         required: false
@@ -67,6 +67,12 @@ jobs:
       - name: D1 오늘 쓴 줄
         if: inputs.step == 'usage'
         run: node scripts/d1-sync.mjs usage
+
+      - name: 🎹 사라진 맵 찾기 (읽기만)
+        if: inputs.step == 'mapfind'
+        env:
+          ARG: ${{ inputs.arg }}
+        run: node scripts/d1-sync.mjs mapfind
 
       - name: 🎹 ❤ 1개 이하 맵 지우기
         if: inputs.step == 'mapclean'
