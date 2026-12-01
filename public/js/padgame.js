@@ -183,7 +183,7 @@ export const PAD_MISS_SEC = 2;
 export const PAD_SCORE_BASE = 10_000_000; // ms (= 10000초)
 export const PAD_SLOT0 = 4000; // 랭킹 칸: 스테이지 n(0부터) = 4001 + n (타일은 3000번대)
 export const PAD_SLOT_MAX = 4099;
-export const PAD_MIN_TAP_MS = 60; // 사람 손으로 1초에 16번 넘게는 못 침 (서버 검사)
+export const PAD_MIN_TAP_MS = 40; // 1초에 25번 넘게는 못 침 (서버 검사) — 12-01 60ms(16번) 였는데 같은 패드를 두 손가락으로 번갈아 치면 18.7번도 나와 진짜 기록이 too_fast 로 막힘
 export const padRecMs = (timeMs, miss) => Math.max(0, Math.round(timeMs)) + Math.max(0, Math.round(miss)) * PAD_MISS_SEC * 1000;
 export const padScoreOf = (recMs) => Math.max(1, PAD_SCORE_BASE - recMs);
 export const padRecOfScore = (score) => Math.max(0, PAD_SCORE_BASE - Number(score || 0));

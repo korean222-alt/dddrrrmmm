@@ -21,7 +21,11 @@ on:
         description: 'prepare / migrate / verify / rollback'
         required: true
         type: choice
-        options: [prepare, precopy, migrate, verify, usage, reads, shop, mapclean, backfill, rollback, stats-neon, stats-d1]
+        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, mapclean, backfill, rollback, stats-neon, stats-d1]
+      arg:
+        description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보'
+        required: false
+        type: string
   # 예전 통계 나눠 옮기기: D1 쓰기 한도가 UTC 0시(한국 9시)에 초기화 → 그 직전에 남은 몫으로
   schedule:
     - cron: '40 22 * * *'
@@ -53,6 +57,12 @@ jobs:
       - name: 미리 복사 (사이트는 Neon 그대로)
         if: inputs.step == 'precopy'
         run: node scripts/d1-sync.mjs copy
+
+      - name: 패드 기록 넣기
+        if: inputs.step == 'padfix' || inputs.step == 'padset'
+        env:
+          ARG: ${{ inputs.arg }}
+        run: node scripts/d1-sync.mjs ${{ inputs.step }}
 
       - name: D1 오늘 쓴 줄
         if: inputs.step == 'usage'
