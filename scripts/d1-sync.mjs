@@ -654,7 +654,7 @@ async function main() {
     const n = Number(stg) - 1;
     const { padRecMs, padScoreOf, padSlot } = await import('../public/js/padgame.js');
     const { seasonAt } = await import('../public/js/season.js');
-    const pls = await d1.q(`SELECT igsid, username, ig, kakao IS NOT NULL k, google IS NOT NULL g, created_at FROM players WHERE username = ? AND hidden_at IS NULL`, [nick]);
+    const pls = await d1.q(`SELECT igsid, username, ig, kakao IS NOT NULL k, google IS NOT NULL g, created_at FROM players WHERE (username = ? OR igsid = ?) AND hidden_at IS NULL`, [nick, nick]);
     console.log('찾은 계정', JSON.stringify(pls));
     if (pls.length !== 1) return void console.log('계정이 하나가 아니라 안 넣음');
     const igsid = pls[0].igsid;
