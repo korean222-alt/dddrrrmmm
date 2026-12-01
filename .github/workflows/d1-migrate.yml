@@ -21,9 +21,9 @@ on:
         description: 'prepare / migrate / verify / rollback'
         required: true
         type: choice
-        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, mapfind, mapunhide, mapclean, backfill, rollback, stats-neon, stats-d1]
+        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, lvreset, mapfind, mapunhide, mapclean, backfill, rollback, stats-neon, stats-d1]
       arg:
-        description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보'
+        description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보 · lvreset: 칸번호,칸번호(|go)'
         required: false
         type: string
   # 예전 통계 나눠 옮기기: D1 쓰기 한도가 UTC 0시(한국 9시)에 초기화 → 그 직전에 남은 몫으로
@@ -59,7 +59,7 @@ jobs:
         run: node scripts/d1-sync.mjs copy
 
       - name: 패드 기록 넣기
-        if: inputs.step == 'padfix' || inputs.step == 'padset'
+        if: inputs.step == 'padfix' || inputs.step == 'padset' || inputs.step == 'lvreset'
         env:
           ARG: ${{ inputs.arg }}
         run: node scripts/d1-sync.mjs ${{ inputs.step }}

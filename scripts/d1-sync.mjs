@@ -676,6 +676,25 @@ async function main() {
     console.log(`남은 맵 ${(await d1.q(`SELECT COUNT(*) n FROM maps`))[0].n}개`);
     return;
   }
+  if (cmd === 'lvreset') {
+    // 🔔 곡 채보를 바꿔서 그 곡 예전 기록 지우기 (2026-12-01 라 캄파넬라 24·타일 3024): ARG = "24,3024" 는 보기만, "24,3024|go" 면 지움
+    const [ls, go] = String(env.ARG || '').split('|');
+    const levels = ls.split(',').map(Number).filter((n) => Number.isInteger(n) && n !== 0);
+    if (!levels.length) return void console.log('ARG 에 칸 번호 없음');
+    const ph = levels.map(() => '?').join(',');
+    const rows = await d1.q(`SELECT s.level, s.score, s.at, p.username FROM scores s LEFT JOIN players p ON p.igsid = s.igsid WHERE s.level IN (${ph}) ORDER BY s.level, s.score DESC`, levels);
+    for (const r of rows) console.log('기록', r.level, r.score, new Date(r.at).toISOString(), r.username);
+    const ss = await d1.q(`SELECT COUNT(*) n FROM season_scores WHERE level IN (${ph})`, levels);
+    console.log(`scores ${rows.length}줄 · season_scores ${ss[0].n}줄`);
+    if (go !== 'go') return void console.log('보기만 함 (지우려면 ARG 끝에 |go)');
+    await d1.q(`DELETE FROM scores WHERE level IN (${ph})`, levels);
+    await d1.q(`DELETE FROM season_scores WHERE level IN (${ph})`, levels);
+    const { seasonAt } = await import('../public/js/season.js');
+    const sn = seasonAt().n;
+    for (const b of ['tiles', 'stage']) await d1.q(`INSERT INTO settings (key, value) VALUES (?, '{}') ON CONFLICT (key) DO UPDATE SET value = '{}'`, [`cache:hall2:${sn}:${b}`]);
+    console.log('지움 + 시즌 총합 기억 비움');
+    return;
+  }
   if (cmd === 'padset') {
     // 🎲 패드 기록 그대로 되돌리기 (2026-12-01): ARG = JSON {igsid, level, score, grade, max_combo, at, chk} — 점수가 낮아져도 덮어씀
     const r = JSON.parse(env.ARG || '{}');
