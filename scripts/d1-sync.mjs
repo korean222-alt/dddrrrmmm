@@ -653,6 +653,16 @@ async function main() {
     }
     return;
   }
+  if (cmd === 'mapunhide') {
+    // 🎹 신고로 숨겨진 맵 되살리기 (2026-12-01 사용자): ARG = 맵 id — 숨김 풀고 신고 기록 지움
+    const id = String(env.ARG || '').replace(/[^\w-]/g, '');
+    if (!id) return void console.log('ARG 에 맵 id 를 넣어 주세요');
+    console.log('전', JSON.stringify(await d1.q('SELECT id, nick, name, likes, reports, hidden_at FROM maps WHERE id = ?', [id])));
+    await d1.q(`DELETE FROM map_votes WHERE map_id = ? AND kind = 'report'`, [id]);
+    await d1.q('UPDATE maps SET hidden_at = NULL, reports = 0 WHERE id = ?', [id]);
+    console.log('후', JSON.stringify(await d1.q('SELECT id, nick, name, likes, reports, hidden_at FROM maps WHERE id = ?', [id])));
+    return;
+  }
   if (cmd === 'mapclean') {
     // 🎹 좋아요(❤) 1개 이하 유저 맵 지우기 (2026-11-27 사용자 요청) — 맵 + 좋아요·신고 + 맵 기록
     const ids = (await d1.q(`SELECT id FROM maps WHERE likes <= 1`)).map((r) => r.id);

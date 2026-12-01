@@ -21,7 +21,7 @@ on:
         description: 'prepare / migrate / verify / rollback'
         required: true
         type: choice
-        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, mapfind, mapclean, backfill, rollback, stats-neon, stats-d1]
+        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, mapfind, mapunhide, mapclean, backfill, rollback, stats-neon, stats-d1]
       arg:
         description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보'
         required: false
@@ -73,6 +73,12 @@ jobs:
         env:
           ARG: ${{ inputs.arg }}
         run: node scripts/d1-sync.mjs mapfind
+
+      - name: 🎹 숨긴 맵 되살리기
+        if: inputs.step == 'mapunhide'
+        env:
+          ARG: ${{ inputs.arg }}
+        run: node scripts/d1-sync.mjs mapunhide
 
       - name: 🎹 ❤ 1개 이하 맵 지우기
         if: inputs.step == 'mapclean'
