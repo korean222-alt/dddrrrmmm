@@ -6,14 +6,14 @@
 //   - 시즌 = 한국 시간 한 달. 새 시즌 첫 판에 지난 시즌 점수를 1000 쪽으로 반만큼 당겨서 시작, 지난 시즌 티어는 배지로 남김
 //   요청: 실시간 = 기다리는 동안 5초마다 + 치는 동안 방 주고받기, 고스트 = 판마다 2번 (상대 받기·결과 보내기)
 
-import { LEVELS, LAST_LEVEL_ID, getLevel, maxScore, CHAR_LANES } from '../public/js/charts.js';
+import { LEVELS, LAST_LEVEL_ID, getLevel, maxScore, CHAR_LANES, isSideLevel } from '../public/js/charts.js';
 
 export const RANKED_START = 1000;
 export const RANKED_DAILY = 30;
 export const PLACEMENT_GAMES = 10;
 export const GHOST_TTL_MS = 20 * 60 * 1000;
 /** 랭킹전 곡: 본편 1~18단계 (캐롤·장거리 빼고) */
-export const RANKED_POOL = LEVELS.filter((l) => typeof l.id === 'number' && l.id >= 1 && l.id <= LAST_LEVEL_ID && !l.xmas && !l.long).map((l) => l.id);
+export const RANKED_POOL = LEVELS.filter((l) => typeof l.id === 'number' && l.id >= 1 && l.id <= LAST_LEVEL_ID && !isSideLevel(l)).map((l) => l.id);
 
 /** 점수에 맞는 곡: 브론즈는 쉬움·보통(난이도 3까지), 실버는 4까지, 골드부터 전부 */
 export function rankedPoolFor(rating) {

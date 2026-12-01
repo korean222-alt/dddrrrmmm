@@ -57,6 +57,8 @@ export const TILE_SONGS = [
   { id: 15, diff: 5 },
   // 🌸 2026-11-28 새 곡 (사용자 '만점 받은 사람이 많아 → 새 곡엔 PERFECT+'): 타일 전용 곡 (드럼 단계엔 없음, TILE_LEVELS)
   { id: 101, diff: 3, pplus: true, newUntil: '2026-12-12' },
+  // 🔔 2026-12-01 신곡 라 캄파넬라 (드럼 24번과 같은 곡 — charts.js LEVELS 의 extra 곡) (사용자 '피아노랑 드럼 둘 다')
+  { id: 24, diff: 4, pplus: true, newUntil: '2026-12-15', tag: '🔔' },
 ];
 
 /**

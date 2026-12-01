@@ -9,7 +9,7 @@
 //            players: { a: { name, part, key(비밀), ready('cfgVer.round' 문자열 | null), seenAt, live:{round,score,combo,progress,lives}, final:{round,...} }, b: … } }
 
 import { newId } from './session.js';
-import { LEVELS, getLevel, levelDuration, FREE_UPTO, LAST_LEVEL_ID } from '../public/js/charts.js';
+import { LEVELS, getLevel, levelDuration, FREE_UPTO, LAST_LEVEL_ID, isSideLevel } from '../public/js/charts.js';
 import { RANKED_POOL, rankedPoolFor } from './ranked.js';
 import { TILE_SONGS, TILE_FREE, tileSong, tileId } from '../public/js/tiles.js';
 
@@ -40,13 +40,13 @@ const SLOTS = ['a', 'b'];
 //   easy = 쉬움·보통 (난이도 1~3 = 1~8단계) / hard = 어려움·극악 (난이도 4~5 = 9~18단계)
 export const BRACKETS = {
   // 🎄 캐롤(18~20단계)은 빠른 대결엔 안 넣음 (친구 방에선 고를 수 있음)
-  easy: LEVELS.filter((l) => !l.xmas && !l.long && l.difficulty <= 3).map((l) => l.id),
-  hard: LEVELS.filter((l) => !l.xmas && !l.long && l.difficulty >= 4).map((l) => l.id),
+  easy: LEVELS.filter((l) => !isSideLevel(l) && l.difficulty <= 3).map((l) => l.id),
+  hard: LEVELS.filter((l) => !isSideLevel(l) && l.difficulty >= 4).map((l) => l.id),
   // 🏆 랭킹전 (server/ranked.js): 상대가 붙으면 준비 없이 바로 시작
   ranked: RANKED_POOL,
   // 🎲 랜덤 대결 (2026-11-21): 4~18단계 하나로 묶음 (초보·고수 나누니 안 잡혀서). 붙으면 바로 시작,
   //   둘 다 깨면 다른 곡이 바로 이어지고 누가 먼저 쓰러질 때까지
-  rush: LEVELS.filter((l) => !l.xmas && !l.long && l.id > FREE_UPTO && l.id <= LAST_LEVEL_ID).map((l) => l.id),
+  rush: LEVELS.filter((l) => !isSideLevel(l) && l.id > FREE_UPTO && l.id <= LAST_LEVEL_ID).map((l) => l.id),
 };
 /** 🎲 랜덤 대결: 붙고 나서 첫 곡 시작까지 (기다리던 쪽이 5초마다 물어봐서 알아채도록) */
 export const RUSH_START_DELAY_MS = 10000;
@@ -68,7 +68,7 @@ export const SUM_SONGS = 3;
 export function pickSumSongs(first, rand = Math.random) {
   const lv = getLevel(first);
   if (!lv) return [first, first, first];
-  const base = LEVELS.filter((l) => !l.xmas && !l.long && l.id <= LAST_LEVEL_ID && l.id !== lv.id && (lv.id <= FREE_UPTO) === (l.id <= FREE_UPTO));
+  const base = LEVELS.filter((l) => !isSideLevel(l) && l.id <= LAST_LEVEL_ID && l.id !== lv.id && (lv.id <= FREE_UPTO) === (l.id <= FREE_UPTO));
   let pool = base.filter((l) => l.difficulty === lv.difficulty);
   if (pool.length < SUM_SONGS - 1) pool = base.filter((l) => Math.abs(l.difficulty - lv.difficulty) <= 1);
   if (pool.length < SUM_SONGS - 1) pool = base;

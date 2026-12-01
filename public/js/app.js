@@ -1097,7 +1097,70 @@ const LEVELS = [
     kick: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     bars: null, // 아래 LEVELS 다음에 멜로디로 만듦 (tapBars)
   },
+  // ---------------------------------------------------------------
+  // 🔔 신곡 (extra): 본편 1~18 순서 밖 (총 등수·무제한·멀티 대결엔 안 들어감, 앞 단계 안 깨도 열림) — 2026-12-01 사용자 '라 캄파넬라 피아노·드럼 둘 다'
+  //   같은 곡이 🎹 타일 곡(TILE_SONGS id 24)도 됨
+  // ---------------------------------------------------------------
+  {
+    // 리스트 「파가니니 대연습곡」 3번 라 캄파넬라 (1851년, 리스트 1886년 사망 → 퍼블릭 도메인). 올림사단조
+    //   원곡 6/8박자 한 마디 → 우리 한 마디(16칸): 점4분 한 묶음 = 8칸 (4분+8분 → 6+2, 8분 셋 → 4+2+2)
+    //   멜로디 음은 원곡 그대로(종소리 D#은 빼고 노래 줄만). 마지막은 원곡 끝부분처럼 반음씩 올라가 D# 종으로
+    //   채보: 8분 칸에만 콩(엄지 번갈아 0.25초) · 쌍은 정박만 · 16분 번갈아는 15마디 오르막 한 번 (tasks/채보-만들때-주의.md)
+    id: 24,
+    extra: true,
+    name: '라 캄파넬라',
+    composer: '리스트',
+    tagline: '신곡! · 종소리 D#이 울리는 피아노 끝판왕 · 챙·쿵·짝·츠',
+    difficulty: 4,
+    bpm: 120,
+    theme: 'hall', // 공연장 맵
+    newUntil: '2026-12-15',
+    song: {
+      prog: ['D#', 'G#m', 'G#m D#', 'D#7', 'G#m D#7', 'D# G#m', 'G#m D#', 'D#7', 'G#m D#', 'G#m', 'G#m D#', 'D#7', 'G#m D#7', 'G#m D#', 'D#7', 'G#m'],
+      hat: '................',
+      bass: 'x.......x.......',
+      chord: '....x.x.....x.x.',
+      melody: [
+        'D#6:8 D#6:4 D#6:4', // 🔔 종소리
+        'D#6:6 D#5:2 D#6:6 C#6:2',
+        'B5:6 A#5:2 G#5:4 G5:2 G#5:2',
+        'A#5:2 D#5:6 E5:4 D#5:2 C#5:2',
+        'B4:6 A#4:2 G#4:4 G4:2 G#4:2',
+        'A#4:4 D#4:2 D#5:2 D#6:6 C#6:2',
+        'B5:6 A#5:2 G#5:4 G5:2 G#5:2',
+        'A#5:2 D#5:6 E5:4 D#5:2 C#5:2',
+        'D#5:2 G#5:2 B5:2 D#6:2 D#5:2 G5:2 A#5:2 D#6:2',
+        'G#5:6 D#5:2 D#6:6 C#6:2',
+        'B5:6 A#5:2 G#5:4 G5:2 G#5:2',
+        'A#5:2 D#5:6 E5:4 D#5:2 C#5:2',
+        'B4:6 A#4:2 G#4:4 G4:2 G#4:2',
+        'D#5:2 G#5:2 B5:2 D#6:2 D#5:2 G5:2 A#5:2 D#6:2',
+        'A5:2 A#5:2 B5:2 C6:2 C#6:2 D6:2 D#6:4',
+        'D#6:4 B5:2 D#5:2 G#5:8',
+      ],
+    },
+    bars: [
+      'C.......H...H...', // 🔔 종소리
+      'K.H.H.S.K.H.H.S.',
+      'X...H.S.K.H.K.S.',
+      'K.S.H.H.K.H.K.S.',
+      'B...H.S.K.H.K.S.',
+      'K.S.K.S.X...H.S.',
+      'X...H.S.K.H.K.S.',
+      'K.S.H.H.K.H.K.S.',
+      'K.H.K.S.K.H.K.S.',
+      'B...H.S.X...H.S.',
+      'X...H.S.K.H.K.S.',
+      'K.S.K.H.K.H.K.S.',
+      'B...H.S.K.H.K.S.',
+      'K.S.K.S.K.S.K.S.',
+      'K.S.K.S.KSKS..C.',
+      'X...B...X.......',
+    ],
+  },
 ];
+/** 본편 밖 곡 (🎄 이벤트·🎭 장거리·🔔 신곡): 앞 단계 안 깨도 열림, 총 등수·무제한·멀티 대결 밖 */
+const isSideLevel = (l) => !!(l && (l.xmas || l.long || l.extra));
 
 /** 🎭 tapMelody 곡의 채보: 멜로디 음마다 S(오른쪽 = 멜로디), kick 에 따라 K(왼쪽 쿵), 겹치면 B */
 function tapBars(melody, kick = []) {
@@ -1502,14 +1565,15 @@ function isClearBest(best) {
   return !!best && (best.stars || 0) >= 1;
 }
 /** 본편 마지막 단계 (🎄 이벤트 곡은 본편 순서 밖). 총 등수는 1~이 단계까지만 합침 */
-const LAST_LEVEL_ID = LEVELS.filter((l) => !l.xmas && !l.long).at(-1).id;
+const LAST_LEVEL_ID = LEVELS.filter((l) => !isSideLevel(l)).at(-1).id;
 /** 본편 단계 (총 등수·무제한·빠른 대결) */
-const MAIN_LEVELS = LEVELS.filter((l) => !l.xmas && !l.long);
+const MAIN_LEVELS = LEVELS.filter((l) => !isSideLevel(l));
 /** 화면에 보일 단계 이름: '5단계' / 이벤트 곡은 '🎄 크리스마스 이벤트' */
 function levelLabel(lv) {
   const l = typeof lv === 'object' && lv ? lv : getLevel(lv);
   if (l && l.xmas) return '🎄 크리스마스 이벤트';
   if (l && l.long) return '🎭 장거리';
+  if (l && l.extra) return '🔔 신곡';
   return `${l ? l.id : lv}단계`;
 }
 
@@ -1535,7 +1599,7 @@ function isUnlocked(levelId, bests) {
   if (base) return isClearBest(bests[base.id]);
   if (levelId >= 1 && levelId <= FREE_LEVELS) return true;
   // 🎄 캐롤 단계는 앞 단계를 안 깼어도 바로 (잠금은 isClosed: 팔로워 인증)
-  if (getLevel(levelId)?.xmas || getLevel(levelId)?.long) return true;
+  if (isSideLevel(getLevel(levelId))) return true;
   const prev = prevOpenId(levelId);
   if (prev === null || isClearBest(bests[prev])) return true;
   const lv = getLevel(levelId);
@@ -1977,7 +2041,7 @@ function makeLevelEndless(base, { intro = false } = {}) {
   return run;
 }
 
-return { STEPS_PER_BAR, KICK, SNARE, HAT, CRASH, TOM, INSTRUMENTS, CHAR_LANES, isLeftThumb, COUNT_IN_BARS, OUTRO_BARS, JUDGE, POINTS, ACC_WEIGHT, STAR_RULES, DIFFICULTY_WORDS, LEVELS, tapBars, STUDIO_LEVELS, getStudioLevel, FREE_UPTO, VERIFY_LEVELS, needsVerify, CLOSED_LEVELS, SKIP_LEVELS, isClosed, prevOpenId, nextOpenId, noteToMidi, parseChord, chordAt, pianoHarmony, pianoLeftHand, parseMelody, getLevel, beatDur, stepDur, barDur, levelDuration, TempoMap, tempoOf, levelLanes, buildNotes, ROLL_HEART_HITS, ROLL_MAX_HEARTS, GOLD_SPOTS, buildRolls, markGoldNotes, noteCount, comboMultiplier, pointsFor, ALT_GAP, ALT_SHARE, isQuickAlt, quickAltShare, maxScore, accuracy, gradeFor, starsFor, scoreBounds, isClearBest, LAST_LEVEL_ID, MAIN_LEVELS, levelLabel, shiftOldLevelKey, ENDLESS_FROM, FREE_LEVELS, isUnlocked, tierOf, unlockHint, nextChallenge, ENDLESS_ID, ROUND_BARS, ENDLESS_BASE_BPM, ENDLESS_BPM_STEP, DIAMOND_RULES, diamondsFor, roundBpm, roundInfo, roundBars, makeEndless, BEAT_ID, BEAT_MIN_BPM, BEAT_MAX_BPM, BEAT_MAX_ROUNDS, beatOpts, BEAT_STYLES, BEAT_DIFFS, beatStyleName, _steadyTiers, makeBeatReel, beatSeconds, QUIZ_BARS, quizId, isQuizId, makeQuizLevel, quizSeconds, LEVEL_ENDLESS_STEP, levelEndlessId, levelEndlessBase, levelSurvivalId, levelSurvivalBase, makeLevelEndless };
+return { STEPS_PER_BAR, KICK, SNARE, HAT, CRASH, TOM, INSTRUMENTS, CHAR_LANES, isLeftThumb, COUNT_IN_BARS, OUTRO_BARS, JUDGE, POINTS, ACC_WEIGHT, STAR_RULES, DIFFICULTY_WORDS, LEVELS, isSideLevel, tapBars, STUDIO_LEVELS, getStudioLevel, FREE_UPTO, VERIFY_LEVELS, needsVerify, CLOSED_LEVELS, SKIP_LEVELS, isClosed, prevOpenId, nextOpenId, noteToMidi, parseChord, chordAt, pianoHarmony, pianoLeftHand, parseMelody, getLevel, beatDur, stepDur, barDur, levelDuration, TempoMap, tempoOf, levelLanes, buildNotes, ROLL_HEART_HITS, ROLL_MAX_HEARTS, GOLD_SPOTS, buildRolls, markGoldNotes, noteCount, comboMultiplier, pointsFor, ALT_GAP, ALT_SHARE, isQuickAlt, quickAltShare, maxScore, accuracy, gradeFor, starsFor, scoreBounds, isClearBest, LAST_LEVEL_ID, MAIN_LEVELS, levelLabel, shiftOldLevelKey, ENDLESS_FROM, FREE_LEVELS, isUnlocked, tierOf, unlockHint, nextChallenge, ENDLESS_ID, ROUND_BARS, ENDLESS_BASE_BPM, ENDLESS_BPM_STEP, DIAMOND_RULES, diamondsFor, roundBpm, roundInfo, roundBars, makeEndless, BEAT_ID, BEAT_MIN_BPM, BEAT_MAX_BPM, BEAT_MAX_ROUNDS, beatOpts, BEAT_STYLES, BEAT_DIFFS, beatStyleName, _steadyTiers, makeBeatReel, beatSeconds, QUIZ_BARS, quizId, isQuizId, makeQuizLevel, quizSeconds, LEVEL_ENDLESS_STEP, levelEndlessId, levelEndlessBase, levelSurvivalId, levelSurvivalBase, makeLevelEndless };
 })();
 
 // ---- versus.js ----
@@ -2193,6 +2257,7 @@ const SONG_ARC = {
   22: 'lively',
   23: 'build', // 네순 도르마 — 빈체로!
   101: 'classic', // 사계 – 봄
+  24: 'build', // 라 캄파넬라 — 종소리로 시작해 끝에 몰아침
 };
 
 function arcOf(level) {
@@ -8654,6 +8719,7 @@ const THEME_GROUPS = [
   { from: 16, to: 18, key: 'aurora' },
   { from: 19, to: 22, key: 'xmas' }, // 🎄 크리스마스 이벤트 곡 (19·21·22)
   { from: 23, to: 23, key: 'hall' }, // 🎭 장거리 (네순 도르마)
+  { from: 24, to: 24, key: 'hall' }, // 🔔 신곡 라 캄파넬라 (2026-12-01)
 ];
 
 /** 그리그 무제한·레벨업 챌린지: Lv 이 오를 때마다 이 순서로 맵이 바뀜 */
@@ -12668,6 +12734,8 @@ const TILE_SONGS = [
   { id: 15, diff: 5 },
   // 🌸 2026-11-28 새 곡 (사용자 '만점 받은 사람이 많아 → 새 곡엔 PERFECT+'): 타일 전용 곡 (드럼 단계엔 없음, TILE_LEVELS)
   { id: 101, diff: 3, pplus: true, newUntil: '2026-12-12' },
+  // 🔔 2026-12-01 신곡 라 캄파넬라 (드럼 24번과 같은 곡 — charts.js LEVELS 의 extra 곡) (사용자 '피아노랑 드럼 둘 다')
+  { id: 24, diff: 4, pplus: true, newUntil: '2026-12-15', tag: '🔔' },
 ];
 
 /**
@@ -16352,7 +16420,7 @@ const __m_shoppreview = (() => {
 const { Renderer, applyNoteColors, LANE } = __m_render;
 const { buildKit } = __m_kit3d;
 const { THEMES, SHOP_KITS } = __m_themes;
-const { LEVELS, LAST_LEVEL_ID, levelLanes, buildNotes, tempoOf, COUNT_IN_BARS } = __m_charts;
+const { LEVELS, LAST_LEVEL_ID, levelLanes, buildNotes, tempoOf, COUNT_IN_BARS, isSideLevel } = __m_charts;
 const { TileGame } = __m_tilegame;
 const { TILE_SONGS } = __m_tiles;
 
@@ -16360,7 +16428,7 @@ let cur = null; // { r, raf, cv }
 
 /** 4줄(쿵·짝·하이햇·크래시)이 다 나오는 단계 하나 */
 function sampleLevel() {
-  const ok = LEVELS.filter((l) => l.id >= 5 && l.id <= LAST_LEVEL_ID && !l.long && !l.xmas && levelLanes(l).length >= 4);
+  const ok = LEVELS.filter((l) => l.id >= 5 && l.id <= LAST_LEVEL_ID && !isSideLevel(l) && levelLanes(l).length >= 4);
   return ok[0] || LEVELS.find((l) => l.id === 4) || LEVELS[0];
 }
 
@@ -22819,6 +22887,16 @@ const __m_news = (() => {
 
 const NEWS = [
   {
+    id: '2026-12-01a',
+    date: '12월 1일',
+    title: '🔔 신곡 「라 캄파넬라」',
+    items: [
+      '리스트의 <b>「라 캄파넬라」</b>가 <b>🎹 피아노 타일</b>과 <b>🥁 드럼</b>에 같이 나왔어요!',
+      '🎹 타일은 <b>지옥</b> 난이도 · <b>✨ PERFECT+</b> 곡이에요',
+      '🥁 드럼은 단계 목록 맨 위 <b>🔔 신곡</b>에서 바로 칠 수 있어요',
+    ],
+  },
+  {
     id: '2026-11-30a',
     date: '11월 30일',
     title: '🎲 미니게임 「쿵짝 패드」 · 💎 시즌 2 한정 세트',
@@ -23912,7 +23990,7 @@ async function makeShareCard(result, { siteUrl, handle }) {
   g.fillStyle = '#FFFFFF';
   g.fillText('OKAYSTRA', W / 2, 200);
 
-  const pill = `${level.xmas ? '크리스마스 이벤트' : level.long ? '장거리' : `${level.id}단계`} · ${level.composer} ${level.name}`;
+  const pill = `${level.xmas ? '크리스마스 이벤트' : level.long ? '장거리' : level.extra ? '신곡' : `${level.id}단계`} · ${level.composer} ${level.name}`;
   g.font = `56px ${FONT}`;
   const pw = g.measureText(pill).width + 90;
   g.fillStyle = '#FF8A4C';
@@ -24813,8 +24891,8 @@ function renderLevels() {
     renderLongLevels();
     return;
   }
-  // 🎄 크리스마스 이벤트 곡은 맨 위에
-  const list = [...LEVELS.filter((l) => l.xmas), ...LEVELS.filter((l) => !l.xmas && !l.long)].map((lv) => {
+  // 🔔 신곡 → 🎄 크리스마스 이벤트 곡 → 본편
+  const list = [...LEVELS.filter((l) => l.extra), ...LEVELS.filter((l) => l.xmas), ...MAIN_LEVELS].map((lv) => {
     const prevLock = !isUnlocked(lv.id, bests);
     const closed = closedLocked(lv.id);
     const vLock = verifyLocked(lv.id);
@@ -24830,9 +24908,9 @@ function renderLevels() {
         ? `${starsHTML(b.stars || 0, 'sm')}<span>${fmt(b.score)}</span>`
         : `${starsHTML(0, 'sm')}<span>NEW</span>`;
     const fresh = lv.newUntil && Date.now() < Date.parse(`${lv.newUntil}T23:59:59+09:00`);
-    return `${groupHeadHTML(lv.id)}<button class="level-card ${locked ? 'locked' : ''} ${lv.boss ? 'boss' : ''} ${lv.xmas ? 'xmas' : ''} ${lv.extreme ? 'extreme' : ''}" data-level="${lv.id}">
+    return `${lv.extra ? '' : groupHeadHTML(lv.id)}<button class="level-card ${locked ? 'locked' : ''} ${lv.boss ? 'boss' : ''} ${lv.xmas ? 'xmas' : ''} ${lv.extra ? 'extra' : ''} ${lv.extreme ? 'extreme' : ''}" data-level="${lv.id}">
       ${fresh ? '<span class="newtag">NEW</span>' : ''}
-      <div class="lv">${lv.xmas ? `<span class="ev">${icon('tree', true)}<small>이벤트</small></span>` : `<span>${lv.id}<small>단계</small></span>`}</div>
+      <div class="lv">${lv.extra ? '<span class="ev">🔔<small>신곡</small></span>' : lv.xmas ? `<span class="ev">${icon('tree', true)}<small>이벤트</small></span>` : `<span>${lv.id}<small>단계</small></span>`}</div>
       <div class="info"><h4>${lv.name} <small>${lv.composer}</small></h4><p>${lv.tagline}</p>${diffHTML(lv.difficulty)}${lv.extreme ? '<span class="extreme-chip">☠ 게임에서 제일 어려움</span>' : ''}</div>
       <div class="meta">${meta}</div>
     </button>`;
@@ -25985,7 +26063,7 @@ function renderRankTabs() {
       ? tab('hall-stage', BOARD_LABEL.stage) + tab('hall-endless', BOARD_LABEL.endless)
       : mode === 'endless'
         ? tab(ENDLESS_ID, '♾️ 그리그') + MAIN_LEVELS.filter((l) => !closedLocked(levelEndlessId(l.id))).map((l) => tab(levelEndlessId(l.id), `${l.id}단계 ∞`)).join('')
-        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : `${l.id}단계`)).join('');
+        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : l.extra ? '🔔 신곡' : `${l.id}단계`)).join('');
   const sel = $('#rank-tabs [aria-selected="true"]');
   if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
@@ -31513,7 +31591,7 @@ function diffBadge(d, mini = false) {
 /** 곡 표지: 곡마다 색이 다른 그라데이션 + 내려오는 타일 무늬 + 음표 */
 const TILE_HUES = [28, 340, 200, 265, 150, 12, 300, 185, 45, 230, 320, 95, 255, 5, 170, 280, 210, 355, 120];
 /** 🖼 곡 표지 그림 (2026-11-27 사용자, ElevenLabs 3D 쿵콩이·짝콩이) + 표지 누르면 곡 설명 */
-const COVER_V = 1;
+const COVER_V = 2;
 const TILE_INFO = {
   1: '프랑스 민요 「아, 어머니께 말씀드릴게요」 멜로디예요. 모차르트가 이 노래로 변주곡을 만들었고, 영어 동요 「Twinkle Twinkle Little Star」 로 전 세계에 퍼졌어요.',
   2: '베토벤 교향곡 9번 마지막 악장의 합창 멜로디예요. 귀가 거의 들리지 않던 베토벤이 완성한 곡으로, 지금은 유럽연합의 노래이기도 해요.',
@@ -31533,6 +31611,7 @@ const TILE_INFO = {
   16: '모차르트가 세상을 떠나기 3년 전에 쓴 교향곡이에요. 모차르트 교향곡 중 드물게 단조라서 쓸쓸하면서도 급한 느낌이에요.',
   17: '멕시코 민요로, 「바퀴벌레」 라는 뜻이에요. 멕시코 혁명 때 가사를 바꿔 가며 널리 불렀어요.',
   18: '베토벤이 1810년쯤 쓴 피아노 소품이에요. 「엘리제」 가 누구인지는 지금도 수수께끼예요. 악보 글씨를 「테레제」 로 잘못 읽었다는 이야기도 있어요.',
+  24: '리스트가 1851년에 낸 「파가니니 대연습곡」 3번이에요. 「캄파넬라」 는 이탈리아어로 「작은 종」 이라는 뜻이고, 높은 D# 음이 종처럼 계속 울려요. 피아노 곡 중에서도 손꼽히게 어려운 곡이에요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   101: '비발디가 1725년에 낸 바이올린 협주곡 「사계」 중 봄 1악장이에요. 악보에 봄을 노래하는 시를 적어 두었고, 중간에 바이올린이 새소리를 흉내 내요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
 };
 /** 🌸 신곡 (newUntil 날짜까지, 한국 시간): 오늘의 노래 자리에 먼저 · 곡 줄에 신곡 딱지 */
@@ -31562,7 +31641,8 @@ function tileToday() {
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   let h = 0;
   for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const fresh = open.find(tileIsNew);
+  // 신곡이 여럿이면 가장 늦게 나온 것(newUntil 늦은 것) 먼저
+  const fresh = open.filter(tileIsNew).sort((a, b) => b.newUntil.localeCompare(a.newUntil))[0];
   if (fresh) return fresh;
   return (open.length ? open : TILE_SONGS)[h % (open.length || TILE_SONGS.length)];
 }
@@ -31579,7 +31659,7 @@ function renderTiles() {
   const hst = bestStars(hb);
   $('#tl-hero').innerHTML = `<button class="tl-hero-card" data-tplay="${hot.id}" style="--h:${TILE_HUES[hi % TILE_HUES.length]}">
       <span class="tl-hero-fall"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? '🌸 신곡 · ✨ PERFECT+' : '오늘의 노래 · 시즌 2 랭킹 중'}</span>
+      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? `${hot.tag || '🌸'} 신곡 · ✨ PERFECT+` : '오늘의 노래 · 시즌 2 랭킹 중'}</span>
       <b class="tl-hero-name">${escapeHtml(hs.level.name)}</b>
       <small class="tl-hero-sub">${escapeHtml(hs.level.composer)} ${diffBadge(hot.diff, true)}${hb ? ` · 내 최고 ${fmt(hb.tiles)}` : ''}</small>
       <span class="tl-hero-stars">${tileStarsHtml(hst.stars, hst.gems)}</span>

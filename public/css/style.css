@@ -156,6 +156,10 @@ svg.e-warn { color: #f0a020; }
 .level-card .lv .ev svg { width: 28px; height: 28px; -webkit-text-stroke: 0; }
 .level-card.xmas .lv { background: linear-gradient(135deg, #D7263D, #F25C54); }
 .level-card.xmas .lv small { color: #fff; }
+/* 🔔 신곡 (2026-12-01 라 캄파넬라) */
+.level-card.extra .lv { background: linear-gradient(135deg, #4B3BD6, #C9A227); }
+.level-card.extra .lv small { color: #fff; }
+.level-card.extra .lv .ev { font-size: 24px; line-height: 1; }
 .level-card h4 { margin: 0 0 4px; font-weight: 400; font-size: 20px; }
 .level-card p { margin: 0; color: var(--muted); font-size: 14px; }
 .level-card .meta { text-align: right; font-size: 13px; color: var(--muted); display: grid; gap: 4px; justify-items: end; }
