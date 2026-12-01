@@ -34,9 +34,15 @@ test('타일 채보: 줄 단위 · 같은 줄 연속·겹침 없음 · 바퀴마
       assert.ok(t.rows >= 1 && t.hold === t.rows >= 2);
       if (i > 0) {
         const p = song[i - 1];
-        // 📱 아이폰: 이웃 타일은 늘 0.2초 이상 · 긴 타일은 끝난 뒤 0.2초 이상 비움 (제일 빠른 바퀴까지)
-        assert.ok(t.t - p.t >= MIN_TAP_SEC - 1e-6, `${s.id} 타일 ${i} 간격 ${(t.t - p.t).toFixed(3)}`);
-        if (p.hold) assert.ok(t.t - (c.tempo.stepTime(p.abs + p.rows * c.u) - c.t0) >= MIN_TAP_SEC - 1e-6, `${s.id} 긴 타일 뒤 간격`);
+        // 🔔 두 칸 같이(1·3 / 2·4, 라 캄파넬라만): 같은 줄 시각, 다른 줄
+        if (t.abs === p.abs) {
+          assert.ok(s.minTap && Math.abs(t.lane - p.lane) === 2, `${s.id} 두 칸은 1·3 / 2·4 만`);
+          return;
+        }
+        // 📱 아이폰: 이웃 타일은 늘 0.2초 이상(minTap 곡은 그 값) · 긴 타일은 끝난 뒤 0.2초 이상 비움 (제일 빠른 바퀴까지)
+        const gap = s.minTap || MIN_TAP_SEC;
+        assert.ok(t.t - p.t >= gap - 1e-6, `${s.id} 타일 ${i} 간격 ${(t.t - p.t).toFixed(3)}`);
+        if (p.hold) assert.ok(t.t - (c.tempo.stepTime(p.abs + p.rows * c.u) - c.t0) >= gap - 1e-6, `${s.id} 긴 타일 뒤 간격`);
       }
     });
     // 바퀴마다 같은 타일 · 같은 줄 (2026-11-27 '띄엄띄엄 이상해')
@@ -58,7 +64,8 @@ test('타일 채보: 줄 단위 · 같은 줄 연속·겹침 없음 · 바퀴마
     const { t: times } = tileTimes(s.id);
     assert.equal(times.length, song.length);
     assert.equal(times[0], 0);
-    for (let i = 1; i < times.length; i++) assert.ok(times[i] > times[i - 1]);
+    // 두 칸 같이(🔔 minTap 곡)는 같은 시각
+    for (let i = 1; i < times.length; i++) assert.ok(s.minTap ? times[i] >= times[i - 1] : times[i] > times[i - 1]);
   }
   // 조각뿐이던 곡은 곡 전체 (징글벨 = 절 + 후렴)
   assert.equal(tileLap(3).bars, 32);

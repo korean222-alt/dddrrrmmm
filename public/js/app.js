@@ -12738,7 +12738,9 @@ const TILE_SONGS = [
   // 🌸 2026-11-28 새 곡 (사용자 '만점 받은 사람이 많아 → 새 곡엔 PERFECT+'): 타일 전용 곡 (드럼 단계엔 없음, TILE_LEVELS)
   { id: 101, diff: 3, pplus: true, newUntil: '2026-12-12' },
   // 🔔 2026-12-01 신곡 라 캄파넬라 (드럼 24번과 같은 곡 — charts.js LEVELS 의 extra 곡) (사용자 '피아노랑 드럼 둘 다')
-  { id: 24, diff: 5, pplus: true, newUntil: '2026-12-15', tag: '🔔' },
+  //   2026-12-01 같은 날 사용자 '피아노가 내가 알던 노래가 아니야 · 터치 안 되는 건 감안하고 더 빠르게 · 1·3 / 2·4 같이 나오게 · 낮은 폰은 경고':
+  //   타일 판은 TILE_MEL[24] 따로(원곡 오른손 16분 그대로 + 왼손, 피아노 독주) · rps 5.5 · 이웃 줄 0.15초(minTap, 0.2초 규칙 예외) · heavy = 낮은 폰 경고
+  { id: 24, diff: 5, pplus: true, newUntil: '2026-12-15', tag: '🔔', rps: 5.5, minTap: 0.15, heavy: true },
 ];
 
 /**
@@ -12838,6 +12840,83 @@ const JINGLE_VERSE = [
 const JINGLE_VERSE_PROG = ['C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C', 'C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C G7'];
 const r = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const TILE_MEL = {
+  // 🔔 라 캄파넬라 타일 판 (2026-12-01): piano-midi.de liz_et3.mid 의 오른손 맨 위 음을 16분 그대로(원곡 6/8 마디는 무시하고 이어 붙임) —
+  //   원곡 3~19마디(주제 두 번) + 28~39마디(높은 노래·낮은 G# 종 변주 → 반음 오르막) · low = 왼손 맨 아래 음 · solo = 반주 없이 피아노 독주
+  //   tl = 타일 자리 (8분 칸, '0'~'3' 한 칸 · 'a' = 1·3번 줄 같이 · 'b' = 2·4번 줄 같이)
+  24: {
+    solo: true,
+    u: 2,
+    bars: [
+      'D#5:1 D#6:1 D#6:1 D#7:1 D#6:1 D#7:1 C#6:1 D#7:1 B5:1 D#7:1 B5:1 D#7:1 A#5:1 D#7:1 G#5:1 D#7:1',
+      'G5:1 D#7:1 G#5:1 D#7:1 A#5:1 D#7:1 D#5:1 D#7:1 D#5:1 D#6:1 E5:1 D#6:1 D#5:1 D#6:1 C#5:1 D#6:1',
+      'B4:1 D#6:1 B4:1 D#6:1 A#4:1 D#6:1 G#4:1 D#6:1 G4:1 D#6:1 G#4:1 D#6:1 A#4:1 D#6:1 D#4:1 D#5:1',
+      'D#5:1 D#6:1 D#6:1 D#7:1 D#6:1 D#7:1 C#6:1 D#7:1 B5:1 D#7:1 B5:1 D#7:1 A#5:1 D#7:1 G#5:1 D#7:1',
+      'G5:1 D#7:1 G#5:1 D#7:1 A#5:1 D#7:1 D#5:1 D#7:1 D#5:1 D#6:1 E5:1 D#6:1 D#5:1 D#6:1 D#5:1 D#6:1',
+      'D#5:1 D#6:1 G#5:1 B5:1 D#6:1 D#7:1 D#5:1 D#6:1 G5:1 A#5:1 D#6:1 D#7:5',
+      'D#5:1 D#6:1 D#7:1 D#6:1 D#7:1 D#6:1 D#7:1 C#6:1 B5:1 D#7:1 B5:1 D#7:1 A#5:1 D#7:1 G#5:1 D#7:1',
+      'G5:1 D#7:1 G#5:1 D#7:1 A#5:1 D#7:1 D#5:1 D#7:1 D#5:1 D#6:1 E5:1 D#6:1 D#5:1 D#6:1 C#5:1 D#6:1',
+      'B4:1 D#6:1 B4:1 D#6:1 A#4:1 D#6:1 G#4:1 D#6:1 G4:1 D#6:1 G#4:1 D#6:1 A#4:1 D#6:1 D#4:1 D#5:1',
+      'D#5:1 D#6:1 D#6:1 D#7:1 D#6:1 D#7:1 C#6:1 D#7:1 B5:1 D#7:1 B5:1 D#7:1 A#5:1 D#7:1 G#5:1 D#7:1',
+      'G5:1 D#7:1 G#5:1 D#7:1 A#5:1 D#7:1 D#5:1 D#7:1 D#5:1 D#6:1 E5:1 G#6:1 D#5:1 G#6:1 C#5:1 G#6:1',
+      'D#5:1 D#6:1 G#5:1 B5:1 D#6:1 D#7:1 D#5:1 D#6:1 G5:1 A#5:1 D#6:1 D#7:3 D#4:1 G#4:1',
+      'D#5:1 G#5:1 G#4:1 G#5:1 G#6:1 G#5:1 G#6:1 F#5:1 G#6:1 E5:1 F#7:1 G#5:1 E7:1 G#5:1 D#7:1 G#5:1',
+      'C#7:1 G#5:1 D#7:1 G#5:1 E7:1 G#5:1 C#7:1 G#5:3 F#4:1 F#5:1 F#6:1 F#5:1 F#6:1 E5:1',
+      'F#6:1 D#5:1 E7:1 F#5:1 D#7:1 F#5:1 C#7:1 F#5:1 B6:1 F#5:1 C#7:1 F#5:1 D#7:1 F#5:1 B6:1 F#5:1',
+      '_:2 D#4:1 D#5:1 D#6:1 D#5:1 D#6:1 D5:1 D#6:1 C#5:1 D#6:1 C#5:1 D#6:1 B4:1 E6:1 D#6:1',
+      'C#6:1 B5:1 A#5:1 G#5:1 G5:1 A#5:1 B5:1 A#5:3 D#5:1 D#6:1 D#7:1 D#6:1 D#7:1 D6:1',
+      'D#7:1 C#6:1 D#7:1 C#6:1 D#7:1 B5:1 E7:1 D#7:1 C#7:1 B6:1 A6:1 G#6:1 G6:1 A#6:3',
+      '_:2 D#7:1 D#6:5 D#7:1 D#6:5 D#7:1 D#6:1',
+      '_:2 D#7:1 D#6:3 D#7:1 D#6:3 D#7:1 A5:1 D#7:1 A#5:1 D#7:1 B5:1',
+      'D#7:1 C6:1 D#7:1 C#6:1 D#7:1 D6:1 D#7:1 D#6:1 D#7:1 D#6:1 D#7:1 D#6:1 G#5:4',
+    ],
+    low: [
+      '_:7 G#3:1 B4:5 B3:1 D#5:2',
+      '_:3 D#4:1 G5:5 G4:1 A#4:6',
+      'G#4:5 B3:1 F4:5 D#4:1 G4:4',
+      '_:7 G#3:1 B4:5 B3:1 D#5:2',
+      '_:3 D#4:1 G5:5 G4:1 A#4:6',
+      'G#4:6 D#4:6 G#3:1 D#4:1 B4:1 G#5:1',
+      '_:8 G#2:2 D#3:4 B2:2',
+      'G#3:4 D#3:2 A#3:4 G4:2 G4:4',
+      'G#4:2 G#4:4 B3:2 B3:4 D#3:4',
+      '_:8 G#2:2 D#3:4 B2:2',
+      'G#3:4 D#3:2 A#3:4 C#4:2 D#4:2 E4:2',
+      'D#4:6 D#3:6 G#2:1 B3:3',
+      '_:4 E4:2 D#4:2 C#4:2 D#5:2 C#5:2 G#3:2',
+      'A#4:2 C5:2 C#4:2 E5:2 G4:1 G5:3 D#4:2 C#4:2',
+      'B3:2 C#5:2 B4:2 F#3:2 G#4:2 A#4:2 B3:2 D#5:2',
+      'D4:1 D5:3 G3:2 G#3:2 A#3:2 A#3:2 B3:2 C#4:2',
+      '_:2 D4:2 D#4:4 D5:1 D6:3 G4:2 G#4:2',
+      'A#4:2 A#4:2 B4:2 C#5:4 D5:2 D#5:2 D5:1 D6:1',
+      'D#5:1 D#6:3 D#5:1 D#6:1 E5:1 E6:3 E5:1 E6:1 F5:1 F6:3',
+      'F#5:1 F#6:3 G5:1 G6:3 G#5:1 G#6:7',
+      '_:12 G#2:4',
+    ],
+    prog: ['G#m', 'G#m D#', 'G#m D#', 'G#m', 'G#m D#', 'G#m D#', 'G#m', 'G#m D#', 'G#m D#', 'G#m', 'G#m D#', 'G#m D#', 'E', 'F#', 'B', 'D#', 'G#m D#', 'D#', 'D#', 'D#', 'G#m'],
+    tl: [
+      '1.3.2.1.0.1.0.1.',
+      '0.1.2.0.1.2.1.0.',
+      'b.a.b.a.b.a.b.a.',
+      'b.a.b.a.b.a.b.a.',
+      '1.2.3.1.2.3.2.3.',
+      '0.1.2.3.0.2.....',
+      'a.b.a.b.a.b.a.b.',
+      'a.b.a.b.a.b.a.b.',
+      '1.2.1.0.1.2.3.1.',
+      'a.b.a.b.a.b.a.b.',
+      'a.b.a.b.a.b.a.b.',
+      '0.1.2.3.0.2...0.',
+      '2.0.2.3.2.1.0.1.',
+      'a.b.a.b...a.b.a.',
+      'b.a.b.a.b.a.b.a.',
+      '..1.3.2.3.2.3.2.',
+      '1.0.1.2...0.2.3.',
+      'b.a.b.a.b.a.b...',
+      '..2.....3.....2.',
+      '..1...3...1.2.3.',
+      '2.3.2.3.2.3.0...',
+    ],
+  },
   // 징글벨: 절(달리는 썰매) + 후렴
   3: { bars: [...JINGLE_VERSE, ...r(0, 15)], prog: [...JINGLE_VERSE_PROG, ...r(0, 15)] },
   // 오 수재너: 절 + 후렴, 두 번 (2절)
@@ -12884,7 +12963,7 @@ function tileSource(songId) {
     const p = pl[i];
     return typeof p === 'number' ? progAt(p) : typeof p === 'string' && !/[_:]/.test(p) && /^[A-G]/.test(p) ? p : progAt(i);
   });
-  return { melody, prog };
+  return { melody, prog, low: f.low || null, tl: f.tl || null, solo: !!f.solo, u: f.u || 0 };
 }
 
 /** 한 줄 = 몇 16분 칸: 가장 흔한 음 간격 (1~8) */
@@ -12925,14 +13004,21 @@ function buildLap(melody, prog, rps, speeds = LAP_SPEEDS, tl = null, opt = {}) {
   const steps = bars * STEPS_PER_BAR;
   // 📱 제일 빠른 바퀴(×1.3)에서도 한 줄이 0.2초 이상이 되게 빠르기 상한
   const maxSp = speeds[speeds.length - 1];
-  rps = Math.min(rps, 1 / (MIN_TAP_SEC * maxSp) - 1e-6);
+  //   opt.minTap = 이 곡만 이웃 타일 간격을 0.2초보다 짧게 (🔔 라 캄파넬라 — 사용자 '터치 안 되는 거 감안하고 더 빠르게')
+  const minTap = opt.minTap || MIN_TAP_SEC;
+  rps = Math.min(rps, 1 / (minTap * maxSp) - 1e-6);
   const bpm = 15 * u * rps;
   const fastStep = 15 / (bpm * maxSp); // 제일 빠른 바퀴의 16분 한 칸(초)
-  const minSteps = Math.max(u, Math.ceil(MIN_TAP_SEC / fastStep - 1e-9));
+  const minSteps = Math.max(u, Math.ceil(minTap / fastStep - 1e-9));
   // 타일 고르기: 한 줄 + 0.2초(제일 빠른 바퀴 기준) 이상 떨어진 음만 → 모든 바퀴에서 같은 타일
+  //   직접 놓은 타일은 같은 줄(시각)에 두 칸(1·3 / 2·4) 도 됨
   const pat = [];
   for (const n of src) {
     const last = pat[pat.length - 1];
+    if (last && free && n.at === last.at && n.lane !== last.lane) {
+      pat.push({ at: n.at, bar: n.bar, len: n.len, midi: n.midi, fixed: n.lane });
+      continue;
+    }
     if (last && n.at - last.at < minSteps) continue;
     pat.push({ at: n.at, bar: n.bar, len: n.len, midi: n.midi, fixed: n.lane });
   }
@@ -12940,7 +13026,9 @@ function buildLap(melody, prog, rps, speeds = LAP_SPEEDS, tl = null, opt = {}) {
   while (pat.length > 2 && steps - pat[pat.length - 1].at + pat[0].at < minSteps) pat.pop();
   // 긴 타일: 쉼 없이 두 줄 이상 끄는 음, 끝난 뒤 다음 타일까지 0.2초(제일 빠른 바퀴) 이상 비움
   pat.forEach((t, i) => {
-    const nx = i + 1 < pat.length ? pat[i + 1].at : steps + pat[0].at;
+    let j = i + 1;
+    while (j < pat.length && pat[j].at === t.at) j++;
+    const nx = j < pat.length ? pat[j].at : steps + pat[0].at;
     const gap = nx - t.at;
     let rows = Math.floor(Math.min(t.len, gap) / u + 1e-9);
     while (rows >= 2 && gap - rows * u < minSteps) rows--;
@@ -12970,10 +13058,14 @@ function freeTiles(tl, notes = []) {
     for (let e = 0; e < STEPS_PER_BAR; e++) {
       const c = String(row || '')[e];
       if (c >= '0' && c <= '3') out.push({ at: bar * STEPS_PER_BAR + e, bar, lane: Number(c) });
+      // 두 칸 같이: 'a' = 1·3번 줄, 'b' = 2·4번 줄 (곡 판만 — 유저 맵 cleanMap 은 '.0123' 만 받음)
+      else if (c === 'a' || c === 'b') for (const L of c === 'a' ? [0, 2] : [1, 3]) out.push({ at: bar * STEPS_PER_BAR + e, bar, lane: L });
     }
   });
   out.forEach((t, i) => {
-    const nx = out[i + 1] ? out[i + 1].at : t.at + 4;
+    let j = i + 1;
+    while (out[j] && out[j].at === t.at) j++;
+    const nx = out[j] ? out[j].at : t.at + 4;
     t.len = Math.max(1, Math.min(4, nx - t.at));
     let m = 72;
     for (const n of notes) if (n.at <= t.at) m = n.midi;
@@ -13117,8 +13209,9 @@ function tileLap(songId) {
   if (_laps.has(songId)) return _laps.get(songId);
   const s = TILE_SONGS.find((x) => x.id === songId);
   const src = s && tileSource(songId);
-  let lap = src ? buildLap(src.melody, src.prog, TILE_RPS[s.diff], DIFF_SPEEDS[s.diff]) : null;
-  if (lap && lapSec(lap) < LAP_MIN_SEC) {
+  const rps = (s && s.rps) || (s && TILE_RPS[s.diff]);
+  let lap = src ? buildLap(src.melody, src.prog, rps, DIFF_SPEEDS[s.diff], src.tl, { u: src.u || 0, minTap: s.minTap || 0 }) : null;
+  if (lap && !src.tl && lapSec(lap) < LAP_MIN_SEC) {
     // 짧은 곡: 두 번째는 한 옥타브 위(너무 높으면 아래)로 — 반짝이는 변주처럼
     const ns = parseMelody(src.melody);
     const hi = Math.max(...ns.map((n) => n.midi));
@@ -13128,6 +13221,12 @@ function tileLap(songId) {
   if (lap) {
     lap.songId = songId;
     lap.pplus = !!(s && s.pplus);
+    // 🎹 피아노 독주 곡: 반주(드럼·베이스·오케스트라) 없이 오른손 전부 + 왼손 (TileGame _musicEvents)
+    if (src.solo) {
+      lap.solo = true;
+      lap.low = src.low ? parseMelody(src.low).map((n) => ({ at: n.bar * STEPS_PER_BAR + n.step, bar: n.bar, len: n.len, midi: n.midi })) : [];
+    }
+    if (s.minTap) lap.minTap = s.minTap;
     if (lap.pplus) {
       const two = buildCourse(lap, { laps: 2, party: true });
       lap.points = two.lapPts[0];
@@ -13639,6 +13738,24 @@ class TileGame {
         const chs = chordsOf(b);
         const parts = chs.length || 1;
         if (T(ab) < -0.02 && b > 0) continue;
+        // 🎹 피아노 독주 곡(🔔 라 캄파넬라, 2026-12-01): 드럼·베이스·오케스트라 없이 원곡 오른손 16분 전부 + 왼손.
+        //   16분이 짧아 딱딱하게 들리지 않게 페달 밟은 것처럼 조금 길게, 종소리(엇박 음)는 살짝 작게
+        if (lap.solo) {
+          for (const nt of lap.notes) {
+            if (nt.bar !== b) continue;
+            const t = T(a0 + nt.at);
+            if (t < -0.05) continue;
+            const real = T(a0 + nt.at + nt.len) - t;
+            ev.push({ t, m: nt.midi, d: Math.max(0.3, real * 1.1), v: (0.56 + 0.05 * L) * (nt.at % 2 ? 0.72 : 1) });
+          }
+          for (const nt of lap.low || []) {
+            if (nt.bar !== b) continue;
+            const t = T(a0 + nt.at);
+            if (t < -0.05) continue;
+            ev.push({ t, m: nt.midi, d: Math.max(0.45, (T(a0 + nt.at + nt.len) - t) * 1.05), v: 0.46 + 0.04 * L });
+          }
+          continue;
+        }
         // 바퀴 시작(첫 바퀴 빼고) 크래시
         if (b === 0 && k > 0) ev.push({ t: T(ab), crash: true, v: 0.5 });
         const drive = (shape === 'mountain' || shape === 'hot' || shape === 'epic') && L >= 4 && b >= sg.bars - 3;
@@ -14460,6 +14577,8 @@ class TileGame {
       complete: this.lapsDone >= this.maxLaps,
       died: this.hearts <= 0,
       won: this.won || null,
+      frames: this.frames || 0,
+      jank: this.frames ? (this.slowFrames || 0) / this.frames : 0,
     };
   }
 
@@ -14515,6 +14634,9 @@ class TileGame {
     }
     this._syncClock(pn);
     this._schedule();
+    // 📱 화면이 버벅인 비율 (2026-12-01: 느린 폰 경고용) — 한 화면이 0.034초(30fps 밑) 넘게 걸린 것
+    this.frames = (this.frames || 0) + 1;
+    if (dt > 0.034) this.slowFrames = (this.slowFrames || 0) + 1;
     const t = this._time(pn);
     this.t = t;
     const cur = this._rowAt(t);
@@ -22890,12 +23012,13 @@ const __m_news = (() => {
 
 const NEWS = [
   {
-    id: '2026-12-01b',
+    id: '2026-12-01c',
     date: '12월 1일',
     title: '🔔 신곡 「라 캄파넬라」',
     items: [
       '리스트의 <b>「라 캄파넬라」</b>가 <b>🎹 피아노 타일</b>과 <b>🥁 드럼</b>에 같이 나왔어요!',
-      '원곡처럼 <b>높은 종소리 D#</b>이 16분음표로 쉴 새 없이 울려요 — 🎹 타일 <b>지옥+</b> · <b>✨ PERFECT+</b>',
+      '🎹 타일은 <b>원곡 피아노 그대로</b> — 높은 종소리 D#이 쉴 새 없이 울려요 · <b>지옥+</b> · <b>✨ PERFECT+</b>',
+      '🎹 이 곡만 <b>타일이 두 칸씩</b>(1·3번 줄 → 2·4번 줄) 같이 내려오고 <b>엄청 빨라요</b>',
       '🥁 드럼도 <b>지옥</b> 난이도! 단계 목록 맨 위 <b>🔔 신곡</b>에서 바로 칠 수 있어요',
     ],
   },
@@ -31482,7 +31605,7 @@ function tileTierOpen(diff, best = tileBests()) {
 }
 const tileTierLocked = (song, best) => !!song && !tileTierOpen(song.diff, best);
 const tileTierMsg = (d) => `${TILE_DIFF[d - 1]} 한 곡 깨면 열려요`;
-const tp = { song: TILE_SONGS[0].id, game: null, runToken: null, last: null };
+const tp = { song: TILE_SONGS[0].id, game: null, runToken: null, last: null, heavyOk: {} };
 
 function refreshHome2() {
   if (!s2On()) return;
@@ -31780,6 +31903,8 @@ async function tilePlay(songId = tp.song, { room = null, map = null } = {}) {
   if (!room && song && tileLocked(song)) return openVerify(null);
   // ✨ PERFECT+ 곡은 처음 한 번 시작 전에 설명 (2026-11-28 사용자)
   if (!room && song && hasPplus(songId) && !load('pplusSeen', false)) return openPplusInfo(songId);
+  // 📱 아주 빠른 곡(heavy) + 느린 폰으로 보이면 시작 전에 한 번 경고 (2026-12-01 사용자, 앱 켜 있는 동안 곡마다 한 번)
+  if (!room && song && song.heavy && !tp.heavyOk[songId] && lowEndDevice()) return openLowEnd(songId);
   if (!map) tp.song = songId;
   tp.map = map;
   tp.room = room;
@@ -31849,6 +31974,37 @@ async function tilePlay(songId = tp.song, { room = null, map = null } = {}) {
   g.start(room ? Math.max(0.35, (room.startAt - Date.now()) / 1000) : 0);
 }
 /** ✨ PERFECT+ 설명 창 (곡 시작 전 한 번, 「시작!」 = 그 곡 바로 시작) */
+/**
+ * 📱 느린 폰 짐작 (2026-12-01 사용자 '폰 기종이 낮은 사람 판별이 가능하면 플레이 누르면 안 될 수 있다고 경고'):
+ *   브라우저는 기종을 정확히 안 알려 줘서 짐작만 — iOS 16 못 올리는 아이폰(7 이하) · 메모리 3GB 이하·코어 4개 이하 안드로이드 ·
+ *   이 폰에서 지난 타일 판 화면이 15% 넘게 버벅임(tileJank). 아니면 ''
+ */
+function lowEndDevice() {
+  const ua = navigator.userAgent || '';
+  const ig = ua.match(/; iOS (\d+)[_.]/);
+  const ios = ua.match(/(?:iPhone|CPU) OS (\d+)[_.]/);
+  const iosMajor = ig ? +ig[1] : ios ? +ios[1] : 0;
+  if (iosMajor && iosMajor < 16) return 'ios';
+  if (/Android/i.test(ua)) {
+    const mem = navigator.deviceMemory;
+    const cores = navigator.hardwareConcurrency;
+    if (mem && mem <= 3) return 'mem';
+    if (cores && cores <= 4) return 'cpu';
+  }
+  if (Number(load('tileJank', 0)) >= 0.15) return 'jank';
+  return '';
+}
+function openLowEnd(songId) {
+  $('#lowend-go').dataset.lowendGo = String(songId);
+  openModal('modal-lowend');
+}
+function lowEndGo() {
+  const id = Number($('#lowend-go').dataset.lowendGo);
+  closeModal('modal-lowend');
+  if (!id) return;
+  tp.heavyOk[id] = true;
+  tilePlay(id);
+}
 function openPplusInfo(songId) {
   $('#pplus-go').dataset.pplusGo = String(songId);
   openModal('modal-pplus');
@@ -31930,6 +32086,8 @@ function tileResStars(r) {
 async function tileEnd(r) {
   tp.game = null;
   tp.last = r;
+  // 📱 이 폰이 판 도중 얼마나 버벅였나 (10초 넘게 친 판만) → 다음에 빠른 곡 누를 때 경고 (lowEndDevice)
+  if (r && r.frames > 600) save('tileJank', Math.round(r.jank * 1000) / 1000);
   const room = tp.room;
   const map = tp.map;
   // ⚔️ 대결: 내 결과를 상대에게
@@ -33591,6 +33749,8 @@ const ACTIONS = {
     closeModal('modal-invite');
   },
   'pplus-go': () => pplusGo(),
+  'lowend-go': () => lowEndGo(),
+  'close-lowend': () => closeModal('modal-lowend'),
   'close-pplus': () => closeModal('modal-pplus'),
   'close-verify': () => {
     state.verifyFor = null;

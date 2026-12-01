@@ -281,6 +281,24 @@ export class TileGame {
         const chs = chordsOf(b);
         const parts = chs.length || 1;
         if (T(ab) < -0.02 && b > 0) continue;
+        // 🎹 피아노 독주 곡(🔔 라 캄파넬라, 2026-12-01): 드럼·베이스·오케스트라 없이 원곡 오른손 16분 전부 + 왼손.
+        //   16분이 짧아 딱딱하게 들리지 않게 페달 밟은 것처럼 조금 길게, 종소리(엇박 음)는 살짝 작게
+        if (lap.solo) {
+          for (const nt of lap.notes) {
+            if (nt.bar !== b) continue;
+            const t = T(a0 + nt.at);
+            if (t < -0.05) continue;
+            const real = T(a0 + nt.at + nt.len) - t;
+            ev.push({ t, m: nt.midi, d: Math.max(0.3, real * 1.1), v: (0.56 + 0.05 * L) * (nt.at % 2 ? 0.72 : 1) });
+          }
+          for (const nt of lap.low || []) {
+            if (nt.bar !== b) continue;
+            const t = T(a0 + nt.at);
+            if (t < -0.05) continue;
+            ev.push({ t, m: nt.midi, d: Math.max(0.45, (T(a0 + nt.at + nt.len) - t) * 1.05), v: 0.46 + 0.04 * L });
+          }
+          continue;
+        }
         // 바퀴 시작(첫 바퀴 빼고) 크래시
         if (b === 0 && k > 0) ev.push({ t: T(ab), crash: true, v: 0.5 });
         const drive = (shape === 'mountain' || shape === 'hot' || shape === 'epic') && L >= 4 && b >= sg.bars - 3;
@@ -1102,6 +1120,8 @@ export class TileGame {
       complete: this.lapsDone >= this.maxLaps,
       died: this.hearts <= 0,
       won: this.won || null,
+      frames: this.frames || 0,
+      jank: this.frames ? (this.slowFrames || 0) / this.frames : 0,
     };
   }
 
@@ -1157,6 +1177,9 @@ export class TileGame {
     }
     this._syncClock(pn);
     this._schedule();
+    // 📱 화면이 버벅인 비율 (2026-12-01: 느린 폰 경고용) — 한 화면이 0.034초(30fps 밑) 넘게 걸린 것
+    this.frames = (this.frames || 0) + 1;
+    if (dt > 0.034) this.slowFrames = (this.slowFrames || 0) + 1;
     const t = this._time(pn);
     this.t = t;
     const cur = this._rowAt(t);

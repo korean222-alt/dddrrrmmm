@@ -7223,7 +7223,7 @@ function tileTierOpen(diff, best = tileBests()) {
 }
 const tileTierLocked = (song, best) => !!song && !tileTierOpen(song.diff, best);
 const tileTierMsg = (d) => `${TILE_DIFF[d - 1]} 한 곡 깨면 열려요`;
-const tp = { song: TILE_SONGS[0].id, game: null, runToken: null, last: null };
+const tp = { song: TILE_SONGS[0].id, game: null, runToken: null, last: null, heavyOk: {} };
 
 function refreshHome2() {
   if (!s2On()) return;
@@ -7521,6 +7521,8 @@ async function tilePlay(songId = tp.song, { room = null, map = null } = {}) {
   if (!room && song && tileLocked(song)) return openVerify(null);
   // ✨ PERFECT+ 곡은 처음 한 번 시작 전에 설명 (2026-11-28 사용자)
   if (!room && song && hasPplus(songId) && !load('pplusSeen', false)) return openPplusInfo(songId);
+  // 📱 아주 빠른 곡(heavy) + 느린 폰으로 보이면 시작 전에 한 번 경고 (2026-12-01 사용자, 앱 켜 있는 동안 곡마다 한 번)
+  if (!room && song && song.heavy && !tp.heavyOk[songId] && lowEndDevice()) return openLowEnd(songId);
   if (!map) tp.song = songId;
   tp.map = map;
   tp.room = room;
@@ -7590,6 +7592,37 @@ async function tilePlay(songId = tp.song, { room = null, map = null } = {}) {
   g.start(room ? Math.max(0.35, (room.startAt - Date.now()) / 1000) : 0);
 }
 /** ✨ PERFECT+ 설명 창 (곡 시작 전 한 번, 「시작!」 = 그 곡 바로 시작) */
+/**
+ * 📱 느린 폰 짐작 (2026-12-01 사용자 '폰 기종이 낮은 사람 판별이 가능하면 플레이 누르면 안 될 수 있다고 경고'):
+ *   브라우저는 기종을 정확히 안 알려 줘서 짐작만 — iOS 16 못 올리는 아이폰(7 이하) · 메모리 3GB 이하·코어 4개 이하 안드로이드 ·
+ *   이 폰에서 지난 타일 판 화면이 15% 넘게 버벅임(tileJank). 아니면 ''
+ */
+function lowEndDevice() {
+  const ua = navigator.userAgent || '';
+  const ig = ua.match(/; iOS (\d+)[_.]/);
+  const ios = ua.match(/(?:iPhone|CPU) OS (\d+)[_.]/);
+  const iosMajor = ig ? +ig[1] : ios ? +ios[1] : 0;
+  if (iosMajor && iosMajor < 16) return 'ios';
+  if (/Android/i.test(ua)) {
+    const mem = navigator.deviceMemory;
+    const cores = navigator.hardwareConcurrency;
+    if (mem && mem <= 3) return 'mem';
+    if (cores && cores <= 4) return 'cpu';
+  }
+  if (Number(load('tileJank', 0)) >= 0.15) return 'jank';
+  return '';
+}
+function openLowEnd(songId) {
+  $('#lowend-go').dataset.lowendGo = String(songId);
+  openModal('modal-lowend');
+}
+function lowEndGo() {
+  const id = Number($('#lowend-go').dataset.lowendGo);
+  closeModal('modal-lowend');
+  if (!id) return;
+  tp.heavyOk[id] = true;
+  tilePlay(id);
+}
 function openPplusInfo(songId) {
   $('#pplus-go').dataset.pplusGo = String(songId);
   openModal('modal-pplus');
@@ -7671,6 +7704,8 @@ function tileResStars(r) {
 async function tileEnd(r) {
   tp.game = null;
   tp.last = r;
+  // 📱 이 폰이 판 도중 얼마나 버벅였나 (10초 넘게 친 판만) → 다음에 빠른 곡 누를 때 경고 (lowEndDevice)
+  if (r && r.frames > 600) save('tileJank', Math.round(r.jank * 1000) / 1000);
   const room = tp.room;
   const map = tp.map;
   // ⚔️ 대결: 내 결과를 상대에게
@@ -9332,6 +9367,8 @@ const ACTIONS = {
     closeModal('modal-invite');
   },
   'pplus-go': () => pplusGo(),
+  'lowend-go': () => lowEndGo(),
+  'close-lowend': () => closeModal('modal-lowend'),
   'close-pplus': () => closeModal('modal-pplus'),
   'close-verify': () => {
     state.verifyFor = null;
