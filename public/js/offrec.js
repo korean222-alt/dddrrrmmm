@@ -133,7 +133,20 @@ export function lostResult(data) {
 //   (서버 validateTileLost: 시즌 2 시작 ~ 12-02 고친 때 친 것만, 시즌 2 끝까지 받음). 다 보내면 다시 안 봄
 const TLOST_FROM = Date.UTC(2026, 10, 26, 15, 0, 0);
 const TLOST_TO = Date.UTC(2026, 11, 2, 9, 0, 0);
+/**
+ * 🔔 서버에서 지운 곡의 폰 '서버 최고'(tileSrvBest2) 버리기 (2026-12-02 사용자 '다이아 하나 깼는데 랭킹에 안 올라감')
+ *   라 캄파넬라(24)는 12-01·02 채보를 바꾸며 서버 기록을 지웠는데 폰엔 예전 최고가 남아,
+ *   그보다 낮은 새 판은 '내 최고 그대로'로 보고 안 보냈음 → 한 번 지우면 다음 판부터 서버 값으로 다시 맞춰짐
+ */
+export function fixStaleSrv() {
+  if (load('srvFix24', 0)) return;
+  const srv = load('tileSrvBest2', {}) || {};
+  delete srv['24'];
+  save('tileSrvBest2', srv);
+  save('srvFix24', 1);
+}
 export function takeTileLost() {
+  fixStaleSrv();
   if (load('tlostSent', 0) || Date.now() > SEASONS[1].end) return undefined;
   let m = load('tlostRecs', null);
   if (!m || typeof m !== 'object') {

@@ -20749,7 +20749,20 @@ function lostResult(data) {
 //   (서버 validateTileLost: 시즌 2 시작 ~ 12-02 고친 때 친 것만, 시즌 2 끝까지 받음). 다 보내면 다시 안 봄
 const TLOST_FROM = Date.UTC(2026, 10, 26, 15, 0, 0);
 const TLOST_TO = Date.UTC(2026, 11, 2, 9, 0, 0);
+/**
+ * 🔔 서버에서 지운 곡의 폰 '서버 최고'(tileSrvBest2) 버리기 (2026-12-02 사용자 '다이아 하나 깼는데 랭킹에 안 올라감')
+ *   라 캄파넬라(24)는 12-01·02 채보를 바꾸며 서버 기록을 지웠는데 폰엔 예전 최고가 남아,
+ *   그보다 낮은 새 판은 '내 최고 그대로'로 보고 안 보냈음 → 한 번 지우면 다음 판부터 서버 값으로 다시 맞춰짐
+ */
+function fixStaleSrv() {
+  if (load('srvFix24', 0)) return;
+  const srv = load('tileSrvBest2', {}) || {};
+  delete srv['24'];
+  save('tileSrvBest2', srv);
+  save('srvFix24', 1);
+}
 function takeTileLost() {
+  fixStaleSrv();
   if (load('tlostSent', 0) || Date.now() > SEASONS[1].end) return undefined;
   let m = load('tlostRecs', null);
   if (!m || typeof m !== 'object') {
@@ -20786,7 +20799,7 @@ function tileLostResult(data) {
   if (!Object.keys(m).length) save('tlostSent', 1);
 }
 
-return { queueOffline, offlineCount, takeOffline, offlineResult, backupOffline, isBackedUp, takeLost, lostResult, takeTileLost, tileLostResult };
+return { queueOffline, offlineCount, takeOffline, offlineResult, backupOffline, isBackedUp, takeLost, lostResult, fixStaleSrv, takeTileLost, tileLostResult };
 })();
 
 // ---- game.js ----
@@ -24530,7 +24543,7 @@ const { MAP_LIMITS, midiName, SOLFA, barToMelody, drumCell, toggleDrum, harmoniz
 const { AudioEngine, SongPlayer, playMetronome } = __m_audio;
 const { Renderer, NOTE_PALETTES, LANE, applyNoteColors } = __m_render;
 const { coinsInit, setCoinAccount, coinTotal, gemTotal, addRunCoins, addServerCoins } = __m_coins;
-const { queueOffline, backupOffline } = __m_offrec;
+const { queueOffline, backupOffline, fixStaleSrv } = __m_offrec;
 const { Game, MAX_LIVES, LIFE_REGEN_COMBO, REVIVE_LIVES } = __m_game;
 const { initAds, showRewarded } = __m_ads;
 const { createApi, serverResting } = __m_api;
@@ -24716,6 +24729,7 @@ function reconnectServer({ force = false } = {}) {
       } catch {}
       refreshTitle();
       renderLevels();
+      fixStaleSrv();
       syncServerBests();
       return true;
     } catch {
@@ -32373,7 +32387,8 @@ async function tileEnd(r) {
     tp.runToken = null;
     tp.keep = null; // 다음 판은 서버가 준 다음 판 토큰으로
     if (out && Number.isFinite(out.best) && !out.preview) {
-      srv[r.songId] = Math.max(out.best, srv[r.songId] || 0);
+      // 서버가 준 값 그대로 (2026-12-02: 서버 기록을 지운 곡은 폰에 남은 예전 최고가 더 높아서 새 판을 안 보냈음)
+      srv[r.songId] = out.best;
       save('tileSrvBest2', srv);
     }
     refreshCoins();
@@ -32426,7 +32441,7 @@ async function retryTilePend() {
         delete m[id];
         if (out && Number.isFinite(out.best) && !out.preview) {
           const srv = load('tileSrvBest2', {}) || {};
-          srv[id] = Math.max(out.best, srv[id] || 0);
+          srv[id] = out.best;
           save('tileSrvBest2', srv);
         }
         if (out && out.improved) toast('📶 맡겨 둔 타일 기록이 랭킹에 올라갔어요');

@@ -22,7 +22,7 @@ import { MAP_LIMITS, midiName, SOLFA, barToMelody, drumCell, toggleDrum, harmoni
 import { AudioEngine, SongPlayer, playMetronome } from './audio.js';
 import { Renderer, NOTE_PALETTES, LANE, applyNoteColors } from './render.js';
 import { coinsInit, setCoinAccount, coinTotal, gemTotal, addRunCoins, addServerCoins } from './coins.js';
-import { queueOffline, backupOffline } from './offrec.js';
+import { queueOffline, backupOffline, fixStaleSrv } from './offrec.js';
 import { Game, MAX_LIVES, LIFE_REGEN_COMBO, REVIVE_LIVES } from './game.js';
 import { initAds, showRewarded } from './ads.js';
 import { createApi, serverResting } from './api.js';
@@ -208,6 +208,7 @@ function reconnectServer({ force = false } = {}) {
       } catch {}
       refreshTitle();
       renderLevels();
+      fixStaleSrv();
       syncServerBests();
       return true;
     } catch {
@@ -7865,7 +7866,8 @@ async function tileEnd(r) {
     tp.runToken = null;
     tp.keep = null; // 다음 판은 서버가 준 다음 판 토큰으로
     if (out && Number.isFinite(out.best) && !out.preview) {
-      srv[r.songId] = Math.max(out.best, srv[r.songId] || 0);
+      // 서버가 준 값 그대로 (2026-12-02: 서버 기록을 지운 곡은 폰에 남은 예전 최고가 더 높아서 새 판을 안 보냈음)
+      srv[r.songId] = out.best;
       save('tileSrvBest2', srv);
     }
     refreshCoins();
@@ -7918,7 +7920,7 @@ async function retryTilePend() {
         delete m[id];
         if (out && Number.isFinite(out.best) && !out.preview) {
           const srv = load('tileSrvBest2', {}) || {};
-          srv[id] = Math.max(out.best, srv[id] || 0);
+          srv[id] = out.best;
           save('tileSrvBest2', srv);
         }
         if (out && out.improved) toast('📶 맡겨 둔 타일 기록이 랭킹에 올라갔어요');
