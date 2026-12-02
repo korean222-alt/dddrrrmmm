@@ -653,6 +653,21 @@ async function main() {
     }
     return;
   }
+  if (cmd === 'playerfind') {
+    // 🔎 한 사람 기록 보기 (2026-12-02 건의 '랭킹 기록과 내 최고 기록이 달라요', 읽기만): ARG = 닉네임 일부 또는 igsid
+    const a = String(env.ARG || '').replace(/'/g, '').trim();
+    if (!a) return void console.log('ARG 에 닉네임 넣어 주세요');
+    const ps = await d1.q(`SELECT igsid, username, ig, created_at, hidden_at, kakao IS NOT NULL k, google IS NOT NULL g FROM players WHERE igsid = ? OR username LIKE ? ORDER BY created_at DESC LIMIT 10`, [a, `%${a}%`]);
+    for (const p of ps) {
+      console.log(`\n== ${p.username} | ${p.igsid} | ig ${p.ig} | 만든 ${new Date(Number(p.created_at)).toISOString()} | 카카오 ${p.k} 구글 ${p.g}${p.hidden_at ? ' | 숨김' : ''}`);
+      for (const r of await d1.q('SELECT level, score, grade, max_combo, at, chk FROM scores WHERE igsid = ? ORDER BY level', [p.igsid])) console.log(`  scores ${r.level} ${r.score} ${r.grade} 콤보${r.max_combo} ${new Date(Number(r.at)).toISOString()} ${r.chk || ''}`);
+      for (const r of await d1.q('SELECT season, level, score, at FROM season_scores WHERE igsid = ? ORDER BY season, level', [p.igsid])) console.log(`  season${r.season} ${r.level} ${r.score} ${new Date(Number(r.at)).toISOString()}`);
+      const w = await d1.q('SELECT coins, t, s2 FROM wallet WHERE igsid = ?', [p.igsid]);
+      if (w[0]) console.log(`  지갑 ${w[0].coins} t ${new Date(Number(w[0].t)).toISOString()} s2 ${w[0].s2 || ''}`);
+    }
+    for (const r of await d1.q(`SELECT id, at, kind, body, nick, contact FROM suggestions WHERE nick LIKE ? ORDER BY at DESC LIMIT 10`, [`%${a}%`])) console.log(`건의 ${new Date(Number(r.at)).toISOString()} ${r.kind} ${r.nick} ${r.contact} ${r.body}`);
+    return;
+  }
   if (cmd === 'mapunhide') {
     // 🎹 신고로 숨겨진 맵 되살리기 (2026-12-01 사용자): ARG = 맵 id — 숨김 풀고 신고 기록 지움
     const id = String(env.ARG || '').replace(/[^\w-]/g, '');
