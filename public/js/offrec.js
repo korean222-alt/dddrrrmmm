@@ -127,3 +127,45 @@ export function lostResult(data) {
   save('lostRecs', m);
   if (!Object.keys(m).length) save('lostSent', 1);
 }
+
+// 🩹 서버에 못 올라간 🎹 타일 기록 (2026-12-02 건의 '랭킹에 있는 기록과 제 최고 기록이 달라요')
+//   폰 '내 최고'(tileBest)가 서버에 올라간 내 최고(tileSrvBest2)보다 높은 곡을 다음 판 시작·점수 등록에 얹어 한 번 올림
+//   (서버 validateTileLost: 시즌 2 시작 ~ 12-02 고친 때 친 것만, 시즌 2 끝까지 받음). 다 보내면 다시 안 봄
+const TLOST_FROM = Date.UTC(2026, 10, 26, 15, 0, 0);
+const TLOST_TO = Date.UTC(2026, 11, 2, 9, 0, 0);
+export function takeTileLost() {
+  if (load('tlostSent', 0) || Date.now() > SEASONS[1].end) return undefined;
+  let m = load('tlostRecs', null);
+  if (!m || typeof m !== 'object') {
+    m = {};
+    const tb = load('tileBest', {}) || {};
+    const srv = load('tileSrvBest2', {}) || {};
+    for (const [k, b] of Object.entries(tb)) {
+      if (!/^[1-9][0-9]{0,2}$/.test(k) || k === '24' || !b || !Number.isInteger(b.tiles) || b.tiles <= 0) continue;
+      if (!(b.at >= TLOST_FROM && b.at < TLOST_TO)) continue;
+      if (srv[k] != null && b.tiles <= srv[k]) continue;
+      m[k] = { song: Number(k), tiles: b.tiles, laps: b.laps | 0, at: b.at };
+    }
+    save('tlostRecs', m);
+  }
+  const list = Object.values(m);
+  if (!list.length) {
+    save('tlostSent', 1);
+    return undefined;
+  }
+  return list.slice(0, 4);
+}
+/** 응답 tlost.done 에 든 곡은 지움 · 서버 최고(best)는 tileSrvBest2 에 */
+export function tileLostResult(data) {
+  const o = data && data.tlost;
+  if (!o || !Array.isArray(o.done)) return;
+  const m = load('tlostRecs', {}) || {};
+  for (const k of o.done) delete m[String(k)];
+  save('tlostRecs', m);
+  if (o.best && typeof o.best === 'object') {
+    const srv = load('tileSrvBest2', {}) || {};
+    for (const [k, v] of Object.entries(o.best)) if (Number.isFinite(v)) srv[k] = Math.max(srv[k] || 0, v);
+    save('tileSrvBest2', srv);
+  }
+  if (!Object.keys(m).length) save('tlostSent', 1);
+}

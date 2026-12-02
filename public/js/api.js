@@ -6,7 +6,7 @@ import { load, save, playerHeaders, notePlayer } from './storage.js';
 import { gradeFor } from './charts.js';
 import { takeTrack } from './track.js';
 import { takeCoins, coinsResult } from './coins.js';
-import { takeOffline, offlineResult, takeLost, lostResult } from './offrec.js';
+import { takeOffline, offlineResult, takeLost, lostResult, takeTileLost, tileLostResult } from './offrec.js';
 import { takeS2, s2Result } from './s2claims.js';
 import { seasonAt } from './season.js';
 
@@ -44,14 +44,16 @@ function withCoins(send) {
   const coins = takeCoins();
   const offline = takeOffline();
   const lost = takeLost();
+  const tlost = offline || lost ? undefined : takeTileLost();
   const s2 = takeS2();
   const c = s2 ? { ...(coins || {}), s2 } : coins;
-  return send(c, offline, lost).then(
+  return send(c, offline, lost, tlost).then(
     (r) => {
       if (coins || s2) coinsResult(r);
       if (s2) s2Result(r);
       if (offline) offlineResult(r);
       if (lost) lostResult(r);
+      if (tlost) tileLostResult(r);
       return r;
     },
     (e) => {
@@ -59,6 +61,7 @@ function withCoins(send) {
       if (s2) s2Result(e && e.data);
       if (offline) offlineResult(e && e.data);
       if (lost) lostResult(e && e.data);
+      if (tlost) tileLostResult(e && e.data);
       throw e;
     }
   );
@@ -133,12 +136,12 @@ function serverApi(boot = null) {
         usedPre.push(k);
         return Promise.resolve({ runToken: pre.tok });
       }
-      return withCoins((coins, offline, lost) => http('POST', '/api/runs', { level, track: takeTrack(), coins, offline, lost, pre: usedPre.splice(0) }));
+      return withCoins((coins, offline, lost, tlost) => http('POST', '/api/runs', { level, track: takeTrack(), coins, offline, lost, tlost, pre: usedPre.splice(0) }));
     },
     submitScore: (payload) => {
       lbCache.clear();
       nextTok = {};
-      return withCoins((coins, offline, lost) => http('POST', '/api/scores', { ...payload, track: takeTrack(), coins, offline, lost, pre: usedPre.splice(0) })).then((r) => {
+      return withCoins((coins, offline, lost, tlost) => http('POST', '/api/scores', { ...payload, track: takeTrack(), coins, offline, lost, tlost, pre: usedPre.splice(0) })).then((r) => {
         if (r && r.next && typeof r.next === 'object') for (const [k, tok] of Object.entries(r.next)) if (typeof tok === 'string') nextTok[k] = { tok, at: Date.now() };
         return r;
       });

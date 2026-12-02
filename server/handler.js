@@ -18,7 +18,7 @@ import { cleanMap, mapDifficulty, mapLevel } from '../public/js/usermap.js';
 import { buyItem, cleanOwned, legacyRefund, seasonRewards } from '../public/js/shop.js';
 import { seasonAt, endedSeasons, HALL_BOARDS, hallBoardsOf, cleanHallImage, SEASONS } from '../public/js/season.js';
 import { padStage, padKey, checkPadRun, padRecOfScore } from '../public/js/padgame.js';
-import { tileSong, tileSlot, tileClosed, checkTileRun, lapGrade, gradeLaps, TILE_SONGS, mapTileMax, isTileSlot, TILE_SLOT0, tileLap, lapStars } from '../public/js/tiles.js';
+import { tileSong, tileSlot, tileClosed, checkTileRun, lapGrade, gradeLaps, TILE_SONGS, mapTileMax, isTileSlot, TILE_SLOT0, tileLap, lapStars, validateTileLost } from '../public/js/tiles.js';
 import { applyS2, cleanCommunity, COMMUNITY_DEFAULT, s2Of } from '../public/js/quests.js';
 import { LEVELS, LAST_LEVEL_ID, getLevel, levelDuration, noteCount, maxScore, scoreBounds, gradeFor, COUNT_IN_BARS, barDur, ENDLESS_ID, ROUND_BARS, roundBpm, pointsFor, levelEndlessBase, LEVEL_ENDLESS_STEP, needsVerify, isClosed, diamondsFor } from '../public/js/charts.js';
 
@@ -791,6 +791,34 @@ export function createHandler(cfg, { store, meter = null }) {
     }
     if (bump) await hallBump(pl.igsid, 'stage');
     return { done: done.filter((k) => k != null) };
+  }
+  /** 🩹 서버에 못 올라간 타일 기록 (validateTileLost) — 시즌 2 끝까지 받음, chk 에 lost 표시(🕵 화면에서 보임) */
+  async function takeTileLost(pl, list) {
+    if (!pl || !isConfirmed(pl) || !rankOk(pl) || !Array.isArray(list) || Date.now() > SEASONS[1].end) return null;
+    if (!(await s2Load()).open) return null;
+    const done = [];
+    const best = {};
+    let bump = false;
+    let hallReady = false;
+    const sn = seasonAt().n;
+    for (const e of list.slice(0, 4)) {
+      const v = validateTileLost(e);
+      if (v.key != null) done.push(v.key);
+      if (!v.ok) continue;
+      if (!hallReady) {
+        await ensureHall();
+        hallReady = true;
+      }
+      const out = await store.recordScore(pl.igsid, v.slot, { score: v.tiles, grade: lapGrade(v.laps), maxCombo: 0, chk: JSON.stringify({ tile: 1, lost: 1 }), at: v.at });
+      if (!out) continue;
+      best[v.key] = out.best;
+      if (!out.improved) continue;
+      if (sn === 2) await store.recordSeasonScore(sn, pl.igsid, v.slot, v.tiles);
+      boardChanged(v.slot, pl.igsid);
+      bump = true;
+    }
+    if (bump) await hallBump(pl.igsid, 'tiles');
+    return { done, best };
   }
   /** 내 지갑 { coins, owned } (인증 전이면 null) — 🛒 산 것도 같이 (폰을 바꿔도 그대로) */
   const walletOf = async (pl) => {
@@ -2198,7 +2226,8 @@ export function createHandler(cfg, { store, meter = null }) {
         const runToken = sign({ l: padSt.key, t: Date.now(), n: newId() }, cfg.sessionSecret);
         notePre(ppl, body);
         const coins = body.coins ? await takeCoins(ppl, body.coins) : null;
-        return json(200, { runToken, ...(coins || {}) });
+        const tlost = body.tlost ? await takeTileLost(ppl, body.tlost) : null;
+        return json(200, { runToken, ...(coins || {}), ...(tlost ? { tlost } : {}) });
       }
       // 🎹 시즌 2 피아노 타일: 처음 TILE_FREE 곡은 누구나, 나머지는 드럼 4단계부터처럼 팔로워 인증
       const tile = tileSong(body.level);
@@ -2208,7 +2237,8 @@ export function createHandler(cfg, { store, meter = null }) {
         const runToken = sign({ l: tile.key, t: Date.now(), n: newId() }, cfg.sessionSecret);
         notePre(tpl, body);
         const coins = body.coins ? await takeCoins(tpl, body.coins) : null;
-        return json(200, { runToken, ...(coins || {}) });
+        const tlost = body.tlost ? await takeTileLost(tpl, body.tlost) : null;
+        return json(200, { runToken, ...(coins || {}), ...(tlost ? { tlost } : {}) });
       }
       const level = endlessMode(body.level) || getLevel(body.level);
       if (!level) return json(400, { error: 'bad_level' });
@@ -2223,13 +2253,15 @@ export function createHandler(cfg, { store, meter = null }) {
       // 🕵 단계마다 몇 판 시작했나 (누군지 이미 아는 판만 = 4단계부터. 1~3단계는 쿼리 늘리지 않으려고 안 셈)
       if (runPl && runPl.igsid && level.id > 0 && brake() < 1) noteTry(runPl.igsid, level.id, 1, 0);
       const runToken = sign({ l: level.id, t: Date.now(), n: newId() }, cfg.sessionSecret);
-      const anyPl = body.coins || body.offline || body.lost || preList(body).length ? runPl || (await getPlayer(request)) : null;
+      const anyPl = body.coins || body.offline || body.lost || body.tlost || preList(body).length ? runPl || (await getPlayer(request)) : null;
       notePre(anyPl, body);
       const coins = body.coins ? await takeCoins(anyPl, body.coins) : null;
       const offline = body.offline ? await takeOffline(anyPl, body.offline) : null;
       const lost = body.lost && !offline ? await takeLost(anyPl, body.lost) : null; // 한 요청 D1 쿼리 수 제한: offline 과 같이 오면 다음 요청에
+      const tlost = body.tlost && !offline && !lost ? await takeTileLost(anyPl, body.tlost) : null;
       const out = { runToken };
       if (lost) out.lost = lost;
+      if (tlost) out.tlost = tlost;
       if (coins != null) Object.assign(out, coins);
       if (offline) out.offline = offline;
       return json(200, out);
@@ -2272,8 +2304,9 @@ export function createHandler(cfg, { store, meter = null }) {
       if (!rankOk(pl)) return json(403, { error: 'login_required', ...(coins || {}) });
       const offline = body.offline ? await takeOffline(pl, body.offline) : null;
       const lost = body.lost && !offline ? await takeLost(pl, body.lost) : null;
+      const tlost = body.tlost && !offline && !lost ? await takeTileLost(pl, body.tlost) : null;
       // 코인·서버 없을 때 기록을 받았으면 오류 응답에도 실음 (폰이 두 번 안 보내게)
-      const wc = (o) => ({ ...o, ...(coins || {}), ...(offline ? { offline } : {}), ...(lost ? { lost } : {}) });
+      const wc = (o) => ({ ...o, ...(coins || {}), ...(offline ? { offline } : {}), ...(lost ? { lost } : {}), ...(tlost ? { tlost } : {}) });
       const tile = tileSong(body.level);
       if (tile) {
         const run = unsign(body.runToken, cfg.sessionSecret);

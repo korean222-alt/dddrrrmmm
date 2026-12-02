@@ -7394,6 +7394,7 @@ function tileToday() {
   return (open.length ? open : TILE_SONGS)[h % (open.length || TILE_SONGS.length)];
 }
 function renderTiles() {
+  setTimeout(retryTilePend, 1500); // 📶 맡겨 둔 타일 판 (없으면 아무것도 안 함)
   const best = tileBests();
   const v = tileView();
   $$('#tl-view button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tview === v)));
@@ -7567,6 +7568,22 @@ async function tilePlay(songId = tp.song, { room = null, map = null, practice = 
         show('screen-tiles');
         return openVerify(null);
       }
+      // 📶 판 토큰을 못 받았으면(연결 잠깐 끊김) 치는 동안 뒤에서 두 번 더 받아 봄 → 못 받으면 그 판은 랭킹에 못 올라감 (2026-12-02)
+      const want = tileId(songId);
+      const retry = (n) =>
+        setTimeout(() => {
+          if (gen !== tp.gen || tp.runToken || !state.api || state.api.mode !== 'server') return;
+          state.api.startRun(want).then(
+            (x) => {
+              if (gen === tp.gen && !tp.runToken && x && x.runToken) {
+                tp.runToken = x.runToken;
+                tp.keep = { song: songId, tok: x.runToken, seq: state.api.runSeq, at: Date.now(), sentAt: Date.now(), held: 0 };
+              }
+            },
+            () => n < 2 && retry(n + 1)
+          );
+        }, n === 1 ? 2500 : 8000);
+      retry(1);
     }
   }
   if (!$('#screen-tplay').classList.contains('active') || gen !== tp.gen) return;
@@ -7821,7 +7838,13 @@ async function tileEnd(r) {
     if (r.tiles > 0) say('🏆 랭킹에 올리려면 <button class="link" data-action="rank-join">이용 등록</button>');
     return;
   }
-  if (!tp.runToken || r.tiles <= 0) return;
+  if (r.tiles <= 0) return;
+  if (!tp.runToken) {
+    // 판 시작 때 서버 연결이 안 돼 판 토큰이 없음 → 이 판은 랭킹에 못 올림 (조용히 넘기면 '내 최고'와 랭킹이 달라 보임)
+    const known = (load('tileSrvBest2', {}) || {})[r.songId];
+    if (known == null || r.tiles > known) say('📶 판 시작 때 서버 연결이 안 돼서 이번 판은 랭킹에 못 올렸어요');
+    return;
+  }
   // 📉 서버에 올라간 내 최고 기록을 못 넘은 판은 바로 안 보냄 (Worker 요청 아끼기, 2026-11-27 무료 한도 점검)
   //   토큰은 다음 판에 그대로 쓰고, 코인은 5분 또는 5판마다 한 번 몰아서 보냄 (코인이 너무 오래 폰에만 있지 않게)
   const srv = load('tileSrvBest2', {}) || {};
@@ -7835,6 +7858,8 @@ async function tileEnd(r) {
       return;
     }
   }
+  const sentTok = tp.runToken;
+  const sentTokAt = tp.keep && tp.keep.tok === sentTok ? tp.keep.at : Date.now() - 30 * 60_000;
   try {
     const out = await state.api.submitScore({ runToken: tp.runToken, level: tileId(r.songId), tiles: r.tiles, laps: r.laps, maxCombo: r.maxCombo, missed: r.missed, wrong: r.wrong });
     tp.runToken = null;
@@ -7842,24 +7867,69 @@ async function tileEnd(r) {
     if (out && Number.isFinite(out.best) && !out.preview) {
       srv[r.songId] = Math.max(out.best, srv[r.songId] || 0);
       save('tileSrvBest2', srv);
-      // 📋 곡 목록 '최고'를 랭킹 기록과 맞춤 (2026-12-02 건의 '랭킹 기록과 내 최고 기록이 달라요')
-      //   서버에 한 번도 안 올라간 폰 기록(시즌 2 열기 전 미리보기·로그인 전 판 등)이 더 높으면 랭킹엔 없는 점수가 목록에 떠 있었음
-      //   → 서버 최고로 낮춤 (별·바퀴·다이아는 그대로 = 단계 잠금·별 표시 안 바뀜)
-      const tb = tileBests();
-      if (tb[r.songId] && tb[r.songId].tiles > out.best) {
-        tb[r.songId] = { ...tb[r.songId], tiles: out.best };
-        save('tileBest', tb);
-      }
     }
     refreshCoins();
     if (out.preview) say('👀 미리보기 · 시즌 2 가 열리면 랭킹에 올라가요');
     else if (out.improved && out.rank) say(`🏆 시즌 2 랭킹 <b>${out.rank}위</b>!`);
     else if (out.improved) say(out.over ? '🏆 랭킹에 올라갔어요 · 200위 밖' : '🏆 랭킹에 올라갔어요!');
     else say(`내 최고 기록 ${fmt(out.best)}점 그대로예요`);
+    retryTilePend();
   } catch (e) {
     tp.keep = null;
     if (e && e.status === 409) return;
+    // 📶 연결이 끊기거나 서버가 잠깐 쉬면(400·403 거절 말고) 이 판을 폰에 맡겨 두고 다음에 다시 올림 (2026-12-02)
+    if (!e || !e.status || e.status >= 429) {
+      saveTilePend(r, sentTok, sentTokAt);
+      tp.runToken = null;
+      return say('📶 연결이 안 돼서 이 폰에 맡겨 뒀어요 · 다음에 들어오면 랭킹에 올라가요');
+    }
     say('랭킹에 못 올렸어요. 다음 판에 다시 해 볼게요');
+  }
+}
+/**
+ * 📶 못 올린 타일 판 맡겨 두기 (2026-12-02 '담부턴 이런 일 안 생기게') — 곡마다 가장 높은 판 하나, 판 토큰 3시간 안만
+ *   다음 판 결과·곡 목록 열 때 다시 보냄 (실패할 때만 생기니 평소 요청은 안 늘어남)
+ */
+const TILE_PEND_MS = 3 * 3600_000 - 5 * 60_000;
+function saveTilePend(r, tok, tokAt) {
+  if (!tok) return;
+  const m = load('tilePend', {}) || {};
+  const o = m[r.songId];
+  if (o && o.body.tiles >= r.tiles) return;
+  m[r.songId] = { at: Date.now(), tokAt, body: { runToken: tok, level: tileId(r.songId), tiles: r.tiles, laps: r.laps, maxCombo: r.maxCombo, missed: r.missed, wrong: r.wrong } };
+  save('tilePend', m);
+}
+let tilePendBusy = false;
+async function retryTilePend() {
+  if (tilePendBusy || !state.api || state.api.mode !== 'server' || rankLocked() || !isConfirmed()) return;
+  const m = load('tilePend', {}) || {};
+  const ids = Object.keys(m);
+  if (!ids.length) return;
+  tilePendBusy = true;
+  try {
+    for (const id of ids) {
+      const p = m[id];
+      if (!p || !p.body || Date.now() - p.tokAt > TILE_PEND_MS) {
+        delete m[id];
+        continue;
+      }
+      try {
+        const out = await state.api.submitScore(p.body);
+        delete m[id];
+        if (out && Number.isFinite(out.best) && !out.preview) {
+          const srv = load('tileSrvBest2', {}) || {};
+          srv[id] = Math.max(out.best, srv[id] || 0);
+          save('tileSrvBest2', srv);
+        }
+        if (out && out.improved) toast('📶 맡겨 둔 타일 기록이 랭킹에 올라갔어요');
+      } catch (e) {
+        if (e && e.status && e.status < 429) delete m[id]; // 거절(400·403·409)은 버림, 연결 문제면 다음에 또
+        else break;
+      }
+    }
+  } finally {
+    save('tilePend', m);
+    tilePendBusy = false;
   }
 }
 /** 결과 카드 점수 숫자 올라가기 */

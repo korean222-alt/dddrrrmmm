@@ -749,6 +749,30 @@ export function checkTileRun(songId, body, elapsedSec) {
   return { ok: true, tiles, laps, maxCombo };
 }
 
+/**
+ * 🩹 서버에 못 올라간 타일 기록 한 번 올리기 (2026-12-02 건의 '랭킹 기록과 내 최고 기록이 달라요')
+ *   시즌 2 시작 ~ TLOST_TO 사이 폰 '내 최고'(tileBest)에만 남은 판 — 판 토큰이 없어 점수·바퀴가 코스 안에 들어가는지만 봄
+ *   🔔 라 캄파넬라(24)는 12-01 채보를 바꿔 예전 판 기록을 지웠으니 안 받음
+ */
+export const TLOST_FROM = Date.UTC(2026, 10, 26, 15, 0, 0); // 시즌 2 시작 (11-27 00:00 KST)
+export const TLOST_TO = Date.UTC(2026, 11, 2, 9, 0, 0); // 이 고침이 나간 때 (그 뒤 판은 판 토큰으로 올라감)
+export function validateTileLost(e) {
+  if (!e || typeof e !== 'object') return { ok: false, key: null };
+  const key = String(e.song);
+  const bad = (error) => ({ ok: false, key, error });
+  const song = tileSong(tileId(e.song));
+  if (!song || song.id === 24) return bad('bad_level');
+  if (!Number.isInteger(e.at) || e.at < TLOST_FROM || e.at >= TLOST_TO) return bad('bad_at');
+  const c = tileCourse(song.id);
+  const tiles = e.tiles;
+  const laps = Number.isInteger(e.laps) ? e.laps : 0;
+  if (!Number.isInteger(tiles) || tiles <= 0 || tiles > c.points) return bad('bad_score');
+  if (laps < 0 || laps > MAX_LAPS) return bad('bad_score');
+  if (laps > 0 && tiles < (c.lapEnd[laps - 1] - 3 * (laps + 1)) * 400) return bad('bad_score');
+  if (tiles > c.lapPts[Math.min(laps, MAX_LAPS - 1)]) return bad('bad_score');
+  return { ok: true, key, songId: song.id, slot: tileSlot(song.id), tiles, laps, at: e.at };
+}
+
 /** 랭킹 표의 grade 칸에 바퀴 수를 적음 ('L5') */
 export const lapGrade = (laps) => `L${Math.max(0, Math.min(MAX_LAPS, laps | 0))}`;
 export const gradeLaps = (g) => {
