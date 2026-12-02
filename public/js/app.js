@@ -32280,6 +32280,14 @@ async function tileEnd(r) {
     if (out && Number.isFinite(out.best) && !out.preview) {
       srv[r.songId] = Math.max(out.best, srv[r.songId] || 0);
       save('tileSrvBest2', srv);
+      // 📋 곡 목록 '최고'를 랭킹 기록과 맞춤 (2026-12-02 건의 '랭킹 기록과 내 최고 기록이 달라요')
+      //   서버에 한 번도 안 올라간 폰 기록(시즌 2 열기 전 미리보기·로그인 전 판 등)이 더 높으면 랭킹엔 없는 점수가 목록에 떠 있었음
+      //   → 서버 최고로 낮춤 (별·바퀴·다이아는 그대로 = 단계 잠금·별 표시 안 바뀜)
+      const tb = tileBests();
+      if (tb[r.songId] && tb[r.songId].tiles > out.best) {
+        tb[r.songId] = { ...tb[r.songId], tiles: out.best };
+        save('tileBest', tb);
+      }
     }
     refreshCoins();
     if (out.preview) say('👀 미리보기 · 시즌 2 가 열리면 랭킹에 올라가요');
