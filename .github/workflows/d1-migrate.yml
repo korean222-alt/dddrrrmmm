@@ -21,7 +21,7 @@ on:
         description: 'prepare / migrate / verify / rollback'
         required: true
         type: choice
-        options: [prepare, precopy, migrate, verify, usage, reads, shop, padfix, padset, lvreset, playerfind, mapfind, mapunhide, mapclean, backfill, rollback, stats-neon, stats-d1]
+        options: [prepare, insight, precopy, migrate, verify, usage, reads, shop, padfix, padset, lvreset, playerfind, mapfind, mapunhide, mapclean, backfill, rollback, stats-neon, stats-d1]
       arg:
         description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보 · lvreset: 칸번호,칸번호(|go)'
         required: false
@@ -69,7 +69,7 @@ jobs:
         run: node scripts/d1-sync.mjs usage
 
       - name: 🎹 사라진 맵 찾기 (읽기만)
-        if: inputs.step == 'mapfind' || inputs.step == 'playerfind'
+        if: inputs.step == 'mapfind' || inputs.step == 'playerfind' || inputs.step == 'insight'
         env:
           ARG: ${{ inputs.arg }}
         run: node scripts/d1-sync.mjs ${{ inputs.step }}

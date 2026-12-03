@@ -653,6 +653,37 @@ async function main() {
     }
     return;
   }
+  if (cmd === 'insight') {
+    // 📊 사람들이 뭘 하나 (2026-12-03 사용자 '뭘 더 추가할까', 읽기만): 최근 7일 판·곡·재방문·채팅·맵
+    const DAY = 86400000, now = Date.now(), from = now - 7 * DAY;
+    const kst = (t) => new Date(Number(t) + 9 * 3600000).toISOString().slice(0, 10);
+    const out = (t, rows) => { console.log(`\n== ${t}`); for (const r of rows) console.log('  ' + Object.values(r).join(' | ')); };
+    out('날짜별 방문(어림, w 무게) | 새 방문 | 판', await d1.q(`SELECT date((started_at + 32400000)/1000, 'unixepoch') d, SUM(w) visits, SUM(fresh * w) fresh, COUNT(DISTINCT vid) vids FROM sessions_t WHERE started_at >= ? GROUP BY d ORDER BY d`, [from]));
+    out('날짜별 판 수(무게)', await d1.q(`SELECT date((started_at + 32400000)/1000, 'unixepoch') d, SUM(w) plays, COUNT(DISTINCT vid) players FROM plays_t WHERE started_at >= ? GROUP BY d ORDER BY d`, [from]));
+    const pl = await d1.q(`SELECT level, mode, SUM(w) n, COUNT(DISTINCT vid) v, SUM(CASE WHEN result IN ('clear','win','done') THEN w ELSE 0 END) ok, AVG(sec) sec FROM plays_t WHERE started_at >= ? GROUP BY level, mode ORDER BY n DESC LIMIT 60`, [from]);
+    out('곡·모드별 판 (level | mode | 판 | 사람 | 끝냄 | 평균초)', pl.map((r) => ({ ...r, sec: Math.round(r.sec || 0) })));
+    const kinds = {};
+    for (const r of pl) { const k = /^t/.test(r.level) || r.mode === 'tile' ? '타일' : /^p/.test(r.level) || r.mode === 'pad' ? '패드' : /^m|map/.test(r.level + (r.mode || '')) ? '유저맵' : r.mode || '드럼'; kinds[k] = (kinds[k] || 0) + Number(r.n); }
+    console.log('\n== 종류 어림', JSON.stringify(kinds));
+    out('결과 종류', await d1.q(`SELECT result, SUM(w) n FROM plays_t WHERE started_at >= ? GROUP BY result ORDER BY n DESC`, [from]));
+    const vd = await d1.q(`SELECT vid, COUNT(DISTINCT date((started_at + 32400000)/1000, 'unixepoch')) days, SUM(active_sec) sec FROM sessions_t WHERE started_at >= ? GROUP BY vid`, [from]);
+    const dist = {}; let secs = [];
+    for (const r of vd) { dist[r.days] = (dist[r.days] || 0) + 1; secs.push(Number(r.sec) || 0); }
+    secs.sort((a, b) => a - b);
+    console.log(`\n== 7일 방문자 ${vd.length}명, 며칠 왔나 ${JSON.stringify(dist)}, 머문 시간 가운데 ${secs[secs.length >> 1] || 0}초 · 위 10% ${secs[Math.floor(secs.length * 0.9)] || 0}초`);
+    out('기기', await d1.q(`SELECT device, SUM(w) n FROM sessions_t WHERE started_at >= ? GROUP BY device ORDER BY n DESC LIMIT 8`, [from]));
+    out('어디서 왔나(ref)', await d1.q(`SELECT ref, SUM(w) n FROM sessions_t WHERE started_at >= ? GROUP BY ref ORDER BY n DESC LIMIT 10`, [from]));
+    out('랭킹 기록 올린 곡(scores, 7일) level | 사람', await d1.q(`SELECT level, COUNT(*) n FROM scores WHERE at >= ? GROUP BY level ORDER BY n DESC LIMIT 30`, [from]));
+    out('시즌 2 기록 곡별 사람(전체)', await d1.q(`SELECT level, COUNT(*) n, MAX(score) top FROM season_scores WHERE season = 2 GROUP BY level ORDER BY n DESC LIMIT 30`));
+    out('시즌 2 참가자', await d1.q(`SELECT COUNT(DISTINCT igsid) n FROM season_scores WHERE season = 2`));
+    out('새 계정(날짜별)', await d1.q(`SELECT date((created_at + 32400000)/1000, 'unixepoch') d, COUNT(*) n, SUM(kakao IS NOT NULL) k, SUM(google IS NOT NULL) g FROM players WHERE created_at >= ? GROUP BY d ORDER BY d`, [from]));
+    try { out('채팅(날짜별 글 | 사람)', await d1.q(`SELECT date((at + 32400000)/1000, 'unixepoch') d, COUNT(*) n, COUNT(DISTINCT igsid) p FROM chat WHERE at >= ? GROUP BY d ORDER BY d`, [from])); } catch (e) { console.log('채팅 표 없음'); }
+    out('유저 맵 새로(7일) | 맵 기록', [{ maps: (await d1.q(`SELECT COUNT(*) n FROM maps WHERE at >= ?`, [from]).catch(() => [{ n: '?' }]))[0].n, scores: (await d1.q(`SELECT COUNT(*) n FROM map_scores WHERE at >= ?`, [from]))[0].n }]);
+    try { out('친구 요청·친구 줄 수', await d1.q(`SELECT substr(key, 1, instr(key, ':')) p, COUNT(*) n FROM settings WHERE key LIKE 'fr:%' OR key LIKE 'frq:%' GROUP BY p`)); } catch (e) { console.log('settings 친구 못 읽음', e.message); }
+    out('지갑 다이아·코인 가운데', [{ wallets: (await d1.q(`SELECT COUNT(*) n FROM wallet`))[0].n }]);
+    console.log('\n오늘', kst(now));
+    return;
+  }
   if (cmd === 'playerfind') {
     // 🔎 한 사람 기록 보기 (2026-12-02 건의 '랭킹 기록과 내 최고 기록이 달라요', 읽기만): ARG = 닉네임 일부 또는 igsid
     const a = String(env.ARG || '').replace(/'/g, '').trim();
