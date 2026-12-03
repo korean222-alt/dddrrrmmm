@@ -1002,7 +1002,7 @@ END $$`);
     if (!r) return null;
     return { ...this._mapRow(r), data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data };
   }
-  async voteMap(id, who, kind, on, now = Date.now(), hideAt = 3) {
+  async voteMap(id, who, kind, on, now = Date.now(), hideAt = 5) {
     if (!(await this.one('SELECT id FROM maps WHERE id = $1 AND hidden_at IS NULL', [id]))) return null;
     if (on) await this.q('INSERT INTO map_votes (map_id, who, kind) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, who, kind]);
     else await this.q('DELETE FROM map_votes WHERE map_id = $1 AND who = $2 AND kind = $3', [id, who, kind]);

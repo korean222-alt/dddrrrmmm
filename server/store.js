@@ -633,7 +633,7 @@ export class JsonStore {
     return structuredClone(r);
   }
   /** 좋아요·신고 (kind 'like' | 'report'). 같은 사람은 한 번만. 신고가 hideAt 개 쌓이면 숨김 */
-  voteMap(id, who, kind, on, now = Date.now(), hideAt = 3) {
+  voteMap(id, who, kind, on, now = Date.now(), hideAt = 5) {
     const m = this.data.maps[id];
     if (!m || m.hiddenAt) return null;
     const key = `${id}|${who}|${kind}`;
