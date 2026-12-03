@@ -1114,7 +1114,7 @@ test('📮 되찾기 요청: 암호 필요 → admin 에 후보와 함께 → �
   assert.equal((await p2('POST', '/api/admin/recover-requests/delete', { id: r2.id }, adm)).json.ok, true);
 });
 
-test('🌍 유저 맵: 올리기 → 목록 → 받기(플레이 수) → 좋아요 → 신고 3개면 숨김 → 내 맵 지우기', async () => {
+test('🌍 유저 맵: 올리기 → 목록 → 받기(플레이 수) → 좋아요 → 신고 5개면 숨김 → 내 맵 지우기', async () => {
   const map = {
     name: '  내가 만든 곡 ',
     bpm: 100,
@@ -1152,11 +1152,15 @@ test('🌍 유저 맵: 올리기 → 목록 → 받기(플레이 수) → 좋아
   assert.ok(top.some((x) => x.id === id && x.likes === 1 && x.plays === 1));
   // 남의 맵은 못 지움
   assert.equal((await b('POST', `/api/maps/${id}/delete`)).json.ok, false);
-  // 신고 3개 → 숨김
+  // 신고 5개 → 숨김 (2026-12-03 3→5)
   const c = await verifiedClient('신고1', 'rep.one');
+  const d = await verifiedClient('신고2', 'rep.two');
+  const e = await verifiedClient('신고3', 'rep.three');
   await b('POST', `/api/maps/${id}/report`);
   await b('POST', `/api/maps/${id}/report`); // 같은 사람은 한 번만
   assert.equal((await c('POST', `/api/maps/${id}/report`)).json.hidden, false);
+  assert.equal((await d('POST', `/api/maps/${id}/report`)).json.hidden, false);
+  assert.equal((await e('POST', `/api/maps/${id}/report`)).json.hidden, false);
   assert.equal((await a('POST', `/api/maps/${id}/report`)).json.hidden, true);
   assert.equal((await b('GET', `/api/maps/${id}`)).status, 404);
   assert.ok(!(await b('GET', '/api/maps')).json.maps.some((x) => x.id === id));
