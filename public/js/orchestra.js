@@ -35,6 +35,8 @@ export const SONG_ARC = {
   22: 'lively',
   23: 'build', // 네순 도르마 — 빈체로!
   101: 'classic', // 사계 – 봄
+  102: 'lively', // 🎄 데크 더 홀즈
+  103: 'build', // 🎄 위 위시 유 — 절마다 커짐
   24: 'build', // 라 캄파넬라 — 종소리로 시작해 끝에 몰아침
 };
 
