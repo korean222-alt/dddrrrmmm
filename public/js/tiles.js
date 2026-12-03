@@ -118,6 +118,8 @@ export const TILE_LEVELS = {
     difficulty: 1,
     bpm: 120,
     song: {
+      tbells: true, // 🔔 타일 반주에 썰매 방울 · 글로켄슈필 (2026-12-03 사용자 '반주만 있어서 심심해, 웅장하게')
+      tglock: true,
       hat: 'x.x.x.x.x.x.x.x.',
       prog: ['C', 'F C', 'G C', 'G C', 'C', 'F C', 'G C', 'G C', 'G', 'C G', 'D G', 'D G', 'C', 'F C', 'G C', 'G C'],
       melody: [
@@ -141,7 +143,7 @@ export const TILE_LEVELS = {
     },
   },
   // 🎄 위 위시 유 어 메리 크리스마스 (영국 민요, 퍼블릭 도메인) — 원곡 3/4 를 라 캄파넬라처럼 16칸 마디에 이어 붙임
-  //   (마디를 넘는 긴 음은 마디 끝에서 끊음) · 4/4 드럼을 얹으면 박이 어긋나서 피아노 독주(TILE_MEL solo, 왼손 low)
+  //   (마디를 넘는 긴 음은 마디 끝에서 끊음) · 4/4 드럼을 얹으면 박이 어긋나서 왈츠 반주(TILE_MEL waltz, 왼손 low)
   //   절 → Good tidings → 절 → Good tidings → 절
   103: {
     id: 103,
@@ -150,6 +152,8 @@ export const TILE_LEVELS = {
     difficulty: 2,
     bpm: 120,
     song: {
+      tbells: true,
+      tglock: true,
       hat: 'x.x.x.x.x.x.x.x.',
       prog: ['G'],
       melody: [
@@ -240,9 +244,19 @@ const JINGLE_VERSE = [
 const JINGLE_VERSE_PROG = ['C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C', 'C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C G7'];
 const r = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 export const TILE_MEL = {
-  // 🎄 위 위시 유 (TILE_LEVELS 103): 피아노 독주 + 왼손
+  // 🎄 위 위시 유 (TILE_LEVELS 103): 왈츠 반주 + 왼손(베이스)
+  //   2026-12-03 사용자 '반주만 있어서 심심해, 웅장하게' → 피아노 독주 대신 🎻 왈츠 반주(TileGame _musicEvents waltz):
+  //   3/4 마디(12칸, 못갖춘마디 4칸 뒤부터)마다 쿵-짝-짝 · 현악·호른·팀파니·썰매 방울, 절마다 커짐. low = 베이스
   103: {
-    solo: true,
+    waltz: {
+      pick: 4,
+      // 3/4 마디마다 코드 (두 개면 앞 둘째 박까지 · 셋째 박) — 절 / Good tidings 번갈아 40마디
+      chords: (() => {
+        const V = ['G', 'C', 'A7', 'D', 'B7', 'C', 'C D', 'G'];
+        const C = ['G', 'D', 'C', 'D', 'G', 'G', 'C D', 'G'];
+        return [...V, ...C, ...V, ...C, ...V];
+      })(),
+    },
     bars: Array.from({ length: 30 }, (_, i) => i),
     low: [
       '_:4 G2:12',
@@ -402,7 +416,7 @@ export function tileSource(songId) {
     const p = pl[i];
     return typeof p === 'number' ? progAt(p) : typeof p === 'string' && !/[_:]/.test(p) && /^[A-G]/.test(p) ? p : progAt(i);
   });
-  return { melody, prog, low: f.low || null, tl: f.tl || null, solo: !!f.solo, u: f.u || 0 };
+  return { melody, prog, low: f.low || null, tl: f.tl || null, solo: !!f.solo, waltz: f.waltz || null, u: f.u || 0 };
 }
 
 /** 한 줄 = 몇 16분 칸: 가장 흔한 음 간격 (1~8) */
@@ -661,10 +675,10 @@ export function tileLap(songId) {
     lap.songId = songId;
     lap.pplus = !!(s && s.pplus);
     // 🎹 피아노 독주 곡: 반주(드럼·베이스·오케스트라) 없이 오른손 전부 + 왼손 (TileGame _musicEvents)
-    if (src.solo) {
-      lap.solo = true;
-      lap.low = src.low ? parseMelody(src.low).map((n) => ({ at: n.bar * STEPS_PER_BAR + n.step, bar: n.bar, len: n.len, midi: n.midi })) : [];
-    }
+    if (src.solo) lap.solo = true;
+    // 🎻 왈츠 반주 곡 (3/4 를 이어 붙인 곡): 쿵-짝-짝 · 오케스트라
+    if (src.waltz) lap.waltz = src.waltz;
+    if (src.solo || src.waltz) lap.low = src.low ? parseMelody(src.low).map((n) => ({ at: n.bar * STEPS_PER_BAR + n.step, bar: n.bar, len: n.len, midi: n.midi })) : [];
     if (s.minTap) lap.minTap = s.minTap;
     if (lap.pplus) {
       const two = buildCourse(lap, { laps: 2, party: true });

@@ -100,9 +100,12 @@ export class TileGame {
    *           maxLaps?:number, skin?:object, vs?:{ name:string, other:()=>({score,lives,done}|null), onLive?:(live)=>void } }} o
    *   lap 을 주면 그걸로 (유저 맵 타일), 아니면 songId 의 곡
    */
-  constructor({ audio, canvas, songId = 0, lap = null, onEnd, onLap, onDeath = null, invincible = false, maxLaps = MAX_LAPS, vs = null, skin = null, hue = null, auto = false, mute = false, reel = null, dpr = null, songAudio = null, practice = 0 }) {
+  constructor({ audio, canvas, songId = 0, lap = null, onEnd, onLap, onDeath = null, invincible = false, maxLaps = MAX_LAPS, vs = null, skin = null, hue = null, auto = false, mute = false, reel = null, dpr = null, songAudio = null, practice = 0, ghost = null }) {
     // 🐢 느리게 연습 (2026-12-01): practice = 빠르기(0.5~1) — 안 죽음 · 코인 안 보임 · 하트·코인 대신 「연습 70%」 (lap 은 practiceLap 으로 받음)
     this.practice = practice > 0 ? practice : 0;
+    // ⚔️ 타일 도전장 (2026-12-03): 친구 점수 { name, score } — 위에 목표 막대, 넘으면 「넘었다!」
+    this.ghost = ghost && ghost.score > 0 ? { name: String(ghost.name || '친구').slice(0, 10), score: ghost.score } : null;
+    this.ghostAt = null;
     if (this.practice) invincible = true;
     // 🎵 songAudio = { buf, offset }: 노래 파일을 판 내내 틂 (최신곡으로 치기·영상 찍기 타일), offset = 바퀴 첫 칸의 노래 시각(초)
     this.songAudio = songAudio && songAudio.buf ? songAudio : null;
@@ -233,6 +236,8 @@ export class TileGame {
     };
     // 유저 맵(곡 없음)은 classic
     const shape = lv ? arcOf(lv) : 'classic';
+    const bells = !!(lv && lv.song && lv.song.tbells);
+    const glock = !!(lv && lv.song && lv.song.tglock);
     let lapNo = 0;
     for (const sg of this.course.segs) {
       const a0 = sg.bar0 * STEPS_PER_BAR;
@@ -302,6 +307,11 @@ export class TileGame {
           }
           continue;
         }
+        // 🎻 왈츠 반주 곡(🎄 위 위시 유, 2026-12-03): 3/4 마디마다 쿵-짝-짝 + 오케스트라
+        if (lap.waltz) {
+          this._waltzBar(ev, { lap, b, ab, L, dyn, k, T });
+          continue;
+        }
         // 바퀴 시작(첫 바퀴 빼고) 크래시
         if (b === 0 && k > 0) ev.push({ t: T(ab), crash: true, v: 0.5 });
         const drive = (shape === 'mountain' || shape === 'hot' || shape === 'epic') && L >= 4 && b >= sg.bars - 3;
@@ -320,6 +330,11 @@ export class TileGame {
             // 4마디째 끝: 짝 연타로 다음 마디로 · 마지막 몰아치기는 마디 내내 8분 짝
             if (drive && e % 2 === 0 && e !== 4 && e !== 12) ev.push({ t, snare: true, v: 0.2 + (e / 16) * 0.25 });
             else if (b % 4 === 3 && e >= 13 && L >= 2) ev.push({ t, snare: true, v: 0.18 + (e - 13) * 0.07 });
+          }
+          // 🔔 캐롤: 썰매 방울 (박마다, 세지면 8분도)
+          if (bells && L >= 1 && e % 2 === 0) {
+            const on = e % 4 === 0;
+            if (on || L >= 2) ev.push({ t, sleigh: true, v: (on ? 0.5 : 0.28) * dyn });
           }
           const hc = hatPat[e];
           if ((hc === 'x' || hc === 'o') && !(shape === 'mountain' && L === 0)) ev.push({ t, hat: true, v: (e % 4 === 0 ? 0.5 : 0.3) * (L ? dyn : 0.6), open: hc === 'o' });
@@ -340,6 +355,8 @@ export class TileGame {
           if (t < -0.05) continue;
           const dur = Math.max(0.12, (T(a0 + nt.at + nt.len) - t) * 0.95);
           ev.push({ t, m: nt.midi, d: dur, v: 0.64 + 0.08 * L });
+          // 🔔 캐롤: 긴 음은 글로켄슈필이 한 옥타브 위에서 반짝
+          if (glock && L >= 2 && nt.len >= 4) ev.push({ t, glock: nt.midi + 12 <= 96 ? nt.midi + 12 : nt.midi, v: 0.55 + 0.1 * (L - 2) });
           mel.push({ s: nt.at - b * STEPS_PER_BAR, len: nt.len, midi: nt.midi });
         }
         // 🎻 오케스트라 (현·금관·튜바·팀파니·심벌)
@@ -358,6 +375,99 @@ export class TileGame {
     }
     ev.sort((x, y) => x.t - y.t);
     return ev;
+  }
+
+  /**
+   * 🎻 왈츠 반주 한 마디(16칸) — 3/4 곡을 16칸 마디에 이어 붙인 곡(TILE_MEL waltz)
+   *   박 = 4칸, 3/4 마디 = 12칸, 못갖춘마디 pick 칸 뒤부터. 셈여림 L 따라:
+   *   1 = 쿵(큰북·베이스)-짝-짝(피아노 화음) + 현악 패드 + 방울 · 2 = 호른 짝짝·바이올린 멜로디·글로켄·절마다 심벌
+   *   3 = 튜바·팀파니·첼로·트롬본 멜로디·방울 8분 · 4 = 바이올린 옥타브 위·작은북 짝짝 · 절 끝 팀파니 롤
+   */
+  _waltzBar(ev, { lap, b, ab, L, dyn, k, T }) {
+    const w = lap.waltz;
+    const nW = w.chords.length;
+    const chordOf = (wb, bt) => {
+      const parts = String(w.chords[((wb % nW) + nW) % nW] || 'C').trim().split(/\s+/);
+      try {
+        return parseChord(bt < 2 ? parts[0] : parts[parts.length - 1]);
+      } catch {
+        return null;
+      }
+    };
+    const timp = (root) => {
+      let m = root;
+      while (m > 44) m -= 12;
+      while (m < 33) m += 12;
+      return m;
+    };
+    const boost = L >= 4 ? 1.3 : L >= 3 ? 1.12 : 1;
+    const orch = (t, o, m, d, v, at = 0.03, rel = 0.2) => ev.push({ t, orch: o, m, d, v: v * boost, at, rel });
+    if (b === 0 && k > 0) ev.push({ t: T(ab), crash: true, v: 0.5 });
+    for (let e = 0; e < 16; e++) {
+      const t = T(ab + e);
+      if (t < -0.02) continue;
+      const q = b * STEPS_PER_BAR + e - w.pick;
+      if (q < 0) continue; // 못갖춘마디: 멜로디만
+      if (q % 2 === 0 && L >= 1) {
+        const on = q % 4 === 0;
+        if (on || L >= 3) ev.push({ t, sleigh: true, v: (on ? (q % 12 === 0 ? 0.6 : 0.42) : 0.26) * dyn });
+      }
+      if (q % 4) continue;
+      const beat = q / 4;
+      const wb = Math.floor(beat / 3);
+      const bt = beat % 3;
+      const ch = chordOf(wb, bt);
+      if (!ch) continue;
+      const bs = T(ab + e + 4) - t; // 한 박(초)
+      const tri = ch.notes.slice(0, 3);
+      if (bt === 0) {
+        // 쿵: 큰북 · 현악 패드(마디 내내) · 세지면 튜바·팀파니
+        ev.push({ t, kick: true, v: (L <= 1 ? 0.5 : 0.68) * dyn });
+        const pv = (0.14 + 0.05 * L) * dyn;
+        for (const m of tri) orch(t, 'vln', m, bs * 2.9, pv, 0.08, 0.3);
+        orch(t, 'vc', ch.root - 12, bs * 2.9, pv + 0.1, 0.05, 0.3);
+        if (L >= 3) orch(t, 'tuba', ch.root - 24, bs * 0.9, 0.5 * dyn, 0.02, 0.15);
+        if (L >= 3) orch(t, 'timp', timp(ch.root), 1, 0.6 * dyn, 0, 0.4);
+        // 절 첫 마디: 심벌 쾅
+        if (L >= 2 && wb % 8 === 0 && wb > 0) ev.push({ t, crash: true, v: L >= 4 ? 0.5 : 0.38 });
+      } else {
+        // 짝-짝: 피아노 화음 · 하이햇 · 세지면 호른·작은북
+        for (const m of tri) ev.push({ t, m, d: bs * 0.75, v: (0.2 + 0.03 * L) * dyn });
+        ev.push({ t, hat: true, v: (bt === 1 ? 0.3 : 0.24) * dyn });
+        if (L >= 2) for (const m of tri) orch(t, 'br', m - 12, bs * 0.55, (0.16 + 0.05 * L) * dyn, 0.02, 0.1);
+        if (L >= 3) orch(t, 'vc', ch.notes[bt === 1 ? 1 : 2] - 12, bs * 0.4, 0.24 * dyn, 0.003, 0.05);
+        if (L >= 4) ev.push({ t, snare: true, v: (bt === 1 ? 0.22 : 0.18) * dyn });
+        // 절 끝 마디: 셋째 박부터 팀파니 롤 「두르르 → 쾅」
+        if (bt === 1 && wb % 8 === 7 && L >= 2) {
+          for (let i = 0; i < 8; i++) {
+            const tr = T(ab + e + i);
+            if (tr >= -0.02) orch(tr, 'timp', timp(ch.root), 0.4, (0.2 + (i / 8) * 0.45) * dyn, 0, 0.12);
+          }
+        }
+      }
+    }
+    // 베이스 (왼손 low)
+    for (const nt of lap.low || []) {
+      if (nt.bar !== b) continue;
+      const t = T(ab + (nt.at - b * STEPS_PER_BAR));
+      if (t < -0.05) continue;
+      const d = T(ab + (nt.at - b * STEPS_PER_BAR) + Math.min(nt.len, 4)) - t;
+      ev.push({ t, m: nt.midi, d: Math.max(0.3, d), v: 0.52 * dyn, bass: true });
+    }
+    // 멜로디: 피아노 + 바이올린(2↑) · 트롬본(3↑ 긴 음 옥타브 아래) · 바이올린 옥타브 위(4) · 글로켄(2↑ 긴 음)
+    for (const nt of lap.notes) {
+      if (nt.bar !== b) continue;
+      const s = nt.at - b * STEPS_PER_BAR;
+      const t = T(ab + s);
+      if (t < -0.05) continue;
+      const dur = Math.max(0.12, (T(ab + s + nt.len) - t) * 0.95);
+      const long = nt.len >= 4;
+      ev.push({ t, m: nt.midi, d: dur, v: 0.64 + 0.08 * L });
+      if (L >= 2) orch(t, 'vln', nt.midi, Math.max(0.16, dur), (long ? 0.3 + 0.06 * L : 0.2 + 0.05 * L) * dyn, long ? 0.03 : 0.004, long ? 0.15 : 0.06);
+      if (L >= 4 && nt.midi + 12 <= 93) orch(t, 'vln', nt.midi + 12, Math.max(0.16, dur), (long ? 0.3 : 0.2) * dyn, long ? 0.03 : 0.004, 0.1);
+      if (L >= 3 && long && nt.midi - 12 >= 43) orch(t, 'br', nt.midi - 12, dur, (L >= 4 ? 0.46 : 0.36) * dyn, 0.03, 0.15);
+      if (L >= 2 && long) ev.push({ t, glock: nt.midi + 12 <= 96 ? nt.midi + 12 : nt.midi, v: 0.5 + 0.1 * (L - 2) });
+    }
   }
 
   _newBus() {
@@ -449,6 +559,7 @@ export class TileGame {
         else if (e.crash) a.crash(tt, this.bus, e.v);
         else if (e.hat) a.hat(tt, e.v, !!e.open, this.bus);
         else if (e.glock) a.glock(tt, e.glock, this.bus, e.v);
+        else if (e.sleigh) a.sleigh(tt, e.v, this.bus);
         else if (e.bass) a.pianoOr('bass', tt, e.m, e.d, this.bus, e.v);
         else a.pianoOr('lead', tt, e.m, e.d, this.bus, e.v);
       } catch {}
@@ -1907,6 +2018,62 @@ export class TileGame {
       heart(g, 20 + i * (hs + 5) + hs / 2, cy, hs * sz, on);
     }
     if (this.vs) this._drawVs(g, cy + 24);
+    else if (this.ghost) this._drawGhost(g, rt);
+  }
+
+  /** ⚔️ 타일 도전장: 맨 위(진행 줄 위) 작은 알약에 「친구 N점까지 남은 점수」 · 넘으면 금빛 「넘었다!」 톡 */
+  _drawGhost(g, rt) {
+    const { W, H } = this;
+    const gh = this.ghost;
+    const mine = this.score;
+    if (mine > gh.score && this.ghostAt == null) {
+      this.ghostAt = rt;
+      try {
+        if (!this.mute) this.audio.sfxFile('combo', 0.5);
+      } catch {}
+    }
+    const won = this.ghostAt != null;
+    const by = Math.max(30, H * 0.062);
+    const y = Math.max(13, by - 24);
+    const nm = gh.name.slice(0, 8);
+    const txt = won ? `${nm} 님 점수를 넘었다!` : `${nm} ${gh.score.toLocaleString()}점까지 ${Math.max(0, gh.score - mine).toLocaleString()}`;
+    g.save();
+    g.font = font(Math.min(13, W * 0.034));
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const tw = Math.min(W * 0.62, g.measureText(txt).width);
+    const pw = tw + 26;
+    const x0 = W / 2 - pw / 2;
+    g.fillStyle = won ? 'rgba(255,214,80,0.9)' : 'rgba(30,20,60,0.32)';
+    rr(g, x0, y - 11, pw, 22, 11);
+    g.fill();
+    // 친구 점수까지 얼마나 왔나 (알약 아래쪽에 가는 줄)
+    if (!won && mine > 0) {
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      rr(g, x0 + 8, y + 7, Math.max(2, (pw - 16) * clamp(mine / gh.score, 0, 1)), 2, 1);
+      g.fill();
+    }
+    g.fillStyle = won ? '#6a3c00' : '#ffffff';
+    g.fillText(txt, W / 2, y + 0.5, W * 0.62);
+    g.restore();
+    // 넘은 순간: 위쪽에 큰 글자 톡
+    const kk = won ? (rt - this.ghostAt) / 1.3 : 2;
+    if (kk >= 0 && kk < 1) {
+      g.save();
+      g.globalAlpha = kk < 0.75 ? 1 : 1 - (kk - 0.75) / 0.25;
+      g.translate(W / 2, H * 0.3);
+      const sc = kk < 0.15 ? 0.6 + (kk / 0.15) * 0.5 : 1.1 - Math.min(0.1, (kk - 0.15) * 0.4);
+      g.scale(sc, sc);
+      g.font = disp(Math.min(40, W * 0.1));
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 6;
+      g.strokeStyle = 'rgba(120,60,0,0.55)';
+      g.strokeText('넘었다!', 0, 0);
+      g.fillStyle = '#ffe066';
+      g.fillText('넘었다!', 0, 0);
+      g.restore();
+    }
   }
 
   /** PERFECT ×연속 (점수 밑) — 2026-11-27 사용자 'PERFECT 글씨 구려, 사진 느낌으로':

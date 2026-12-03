@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Jua&display=swap" />
-  <link rel="stylesheet" href="css/style.css?v=a086f4a958" />
+  <link rel="stylesheet" href="css/style.css?v=658480ff93" />
 </head>
 <body>
   <div id="app">
@@ -281,6 +281,7 @@
             <div class="tp-res-stats" id="tp-res-stats"></div>
             <div class="tp-res-gift" id="tp-res-gift" hidden></div>
             <div class="tp-res-vs" id="tp-res-vs" hidden></div>
+            <div class="tp-res-tvs" id="tp-res-tvs" hidden></div>
             <div class="map-rank tp-res-maprank" id="tp-res-maprank" hidden><small>🎹 이 맵 랭킹</small><ol id="tp-res-maptop"></ol></div>
             <div id="tp-res-btns">
               <div class="tp-res-btns">
@@ -291,6 +292,7 @@
                 <button class="btn btn-ghost btn-sm" data-action="tile-practice" id="tp-practice-r" hidden>🐢 느리게 연습</button>
                 <button class="btn btn-hot btn-sm" data-action="tp-real" id="tp-real" hidden>▶ 원래대로 도전</button>
               </div>
+              <button class="btn btn-ghost btn-sm tp-tvs-btn" data-action="tile-tvs-send" id="tp-tvs" hidden>⚔️ 친구에게 도전장</button>
               <button class="link" data-action="tp-rank">🏆 이 곡 랭킹 보기</button>
             </div>
           </div>
@@ -1478,7 +1480,7 @@
         <div class="vs-score" id="vs-in-score"></div>
         <div class="vs-stars" id="vs-in-stars"></div>
       </div>
-      <p class="muted">같은 곡을 치는 동안 화면 위에 상대 점수가 실시간으로 같이 올라가요. 이겨 보세요!</p>
+      <p class="muted" id="vs-in-hint">같은 곡을 치는 동안 화면 위에 상대 점수가 실시간으로 같이 올라가요. 이겨 보세요!</p>
       <div class="stack">
         <button class="btn btn-primary" data-action="accept-vs"><span data-icon="play"></span> 도전 받기</button>
       </div>
@@ -1731,6 +1733,6 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/app.js?v=5ea12eaefb" defer></script>
+  <script src="js/app.js?v=af36bd68d7" defer></script>
 </body>
 </html>

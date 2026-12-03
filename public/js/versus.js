@@ -5,6 +5,7 @@
 // 링크 내용은 누구나 고칠 수 있으니 랭킹처럼 '공식 기록'으로 쓰지는 않습니다.
 
 import { LEVELS, getLevel, maxScore, isClosed } from './charts.js';
+import { TILE_SONGS, tileCourse, MAX_LAPS } from './tiles.js';
 
 const DAY_MS = 86400000;
 /** 날마다 돌아가며 나오는 순서 (같은 곡이 이틀 연속 안 나오게) */
@@ -92,4 +93,32 @@ export function opponentScoreAt(timeline, barPos) {
 /** 'win' | 'lose' | 'draw' */
 export function versusOutcome(myScore, theirScore) {
   return myScore > theirScore ? 'win' : myScore < theirScore ? 'lose' : 'draw';
+}
+
+/**
+ * 🎹 타일 도전장 (2026-12-03 사용자 '도전장 만들자') — 주소 ?tc= 뒤에 붙음. 서버 요청 없음
+ *   { name, song(곡 번호), score, laps, stars, gems } — 링크는 누구나 고칠 수 있어서 랭킹엔 안 씀(곡 만점 넘으면 버림)
+ */
+export function encodeTileChallenge({ name, song, score, laps, stars, gems }) {
+  const payload = { v: 1, n: cleanName(name) || '피아니스트', s: song, p: score, l: laps || 0, t: stars || 0, g: gems || 0 };
+  return b64urlEncode(JSON.stringify(payload));
+}
+export function decodeTileChallenge(code) {
+  if (typeof code !== 'string' || code.length > 400) return null;
+  let p;
+  try {
+    p = JSON.parse(b64urlDecode(code));
+  } catch {
+    return null;
+  }
+  if (!p || p.v !== 1) return null;
+  const int = (x) => Number.isInteger(x);
+  if (!int(p.s) || !TILE_SONGS.some((x) => x.id === p.s)) return null;
+  const c = tileCourse(p.s);
+  if (!c || !int(p.p) || p.p <= 0 || p.p > c.points) return null;
+  if (!int(p.l) || p.l < 0 || p.l > MAX_LAPS) return null;
+  if (!int(p.t) || p.t < 0 || p.t > 3 || !int(p.g) || p.g < 0 || p.g > 3) return null;
+  const name = cleanName(p.n);
+  if (!name) return null;
+  return { name, song: p.s, score: p.p, laps: p.l, stars: p.t, gems: p.g };
 }

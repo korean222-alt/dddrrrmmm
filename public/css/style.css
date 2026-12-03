@@ -1526,6 +1526,12 @@ html.s2 #btn-rank { display: none; }
 
 /* ⚔️ 타일 대결 결과 */
 .tp-res-vs { width: 100%; display: grid; gap: 6px; }
+/* ⚔️ 타일 도전장 결과 (2026-12-03) */
+.tp-res-tvs { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 14px; font-size: 15px; text-align: center; background: #f6f3fa; color: #3b3355; }
+.tp-res-tvs.win { background: linear-gradient(135deg, #fff4c9, #ffe3f0); color: #7a4a00; box-shadow: 0 0 0 1.5px #ffd36a inset; }
+.tp-res-tvs small { opacity: 0.75; }
+.tp-tvs-btn { margin-top: 6px; }
+.vs-gems { font-size: 15px; }
 .tvs-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; background: #f6f3fa; font-size: 14px; }
 .tvs-row span:first-child { text-align: left; }
 .tvs-row span:last-child { text-align: right; }

@@ -46,7 +46,7 @@ resetOldLevel18(); // 18번 = 엘리제를 위하여 (그 전 찬송가 기록 �
 migrateLevelOrder(); // 8단계에 새 곡이 끼면서 밀린 번호를 이 브라우저 기록에도 반영 (아래 state 보다 먼저)
 import { makeShareCard, gradeColor } from './sharecard.js';
 import { icon, watchEmoji } from './icons.js';
-import { todayLevel, encodeChallenge, decodeChallenge, opponentScoreAt, versusOutcome, cleanName } from './versus.js';
+import { todayLevel, encodeChallenge, decodeChallenge, encodeTileChallenge, decodeTileChallenge, opponentScoreAt, versusOutcome, cleanName } from './versus.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1606,6 +1606,8 @@ async function shareChallenge(nick) {
 function openIncomingVs(ch) {
   const lv = getLevel(ch.levelId);
   state.vsIncoming = ch;
+  state.tvsIncoming = null;
+  $('#vs-in-hint').textContent = '같은 곡을 치는 동안 화면 위에 상대 점수가 실시간으로 같이 올라가요. 이겨 보세요!';
   $('#vs-in-name').textContent = ch.name;
   $('#vs-in-level').textContent = `${levelLabel(lv)} · ${lv.composer} ${lv.name}`;
   $('#vs-in-score').textContent = `${fmt(ch.score)}점`;
@@ -7529,7 +7531,9 @@ async function tilePlay(songId = tp.song, { room = null, map = null, practice = 
   const prac = !room && !map && song && practice ? (TILE_PRACTICE_RATES.includes(Number(practice)) ? Number(practice) : 0.7) : 0;
   const plap = prac ? practiceLap(songId, prac) : null;
   if (prac && !plap) return;
-  if (!room && song && tileTierLocked(song)) return tileTierToast(song);
+  // ⚔️ 친구 도전장 곡은 단계 잠금 없이 (드럼 도전장처럼)
+  const tvs = !room && !map && song && state.tvs && state.tvs.song === songId ? state.tvs : null;
+  if (!room && song && !tvs && tileTierLocked(song)) return tileTierToast(song);
   if (!room && song && tileLocked(song)) return openVerify(null);
   // ✨ PERFECT+ 곡은 처음 한 번 시작 전에 설명 (2026-11-28 사용자) — 연습은 건너뜀 (처음 진짜 판 때 뜸)
   if (!room && song && !prac && hasPplus(songId) && !load('pplusSeen', false)) return openPplusInfo(songId);
@@ -7627,6 +7631,7 @@ async function tilePlay(songId = tp.song, { room = null, map = null, practice = 
     maxLaps: room ? VS_LAPS : map ? MAP_TILE_LAPS : prac ? 1 : undefined,
     practice: prac,
     vs,
+    ghost: tvs && !prac ? tvs : null,
   });
   if (isLocalDev()) window.__tg = g; // 내 컴퓨터에서 시험할 때만
   tp.game = g;
@@ -7804,6 +7809,7 @@ async function tileEnd(r) {
   $('#tp-res-prac').hidden = true;
   tileResPracBtns(false);
   if (room) renderTileVs();
+  tileTvsResult(r, !room && !map && !tp.my);
   const gifts = [];
   if (coins > 0) gifts.push(`🪙 +${fmt(coins)}${r.partyCoins ? ` <small>(코인 파티 ${fmt(map ? Math.floor(r.partyCoins / 2) : r.partyCoins)})</small>` : ''}`);
   if (gems > 0) gifts.push(`💎 +${gems}`);
@@ -7948,6 +7954,74 @@ function tileResScore(r) {
   requestAnimationFrame(step);
 }
 
+// ----- ⚔️ 타일 도전장 (2026-12-03 사용자 '도전장 만들자') -----
+//   결과 카드 「친구에게 도전장」 → 링크(?tc=) 공유, 받은 사람은 같은 곡을 치며 위에 친구 점수까지 남은 점수 · 넘으면 「넘었다!」
+//   서버 요청 없음 · 링크 점수는 누구나 고칠 수 있어 랭킹엔 안 씀 · 도전장 곡은 단계 잠금 없이 열림
+function tileTvsResult(r, songPlay) {
+  const btn = $('#tp-tvs');
+  btn.hidden = !songPlay || !r || !(r.tiles > 0);
+  const ch = state.tvs;
+  const out = $('#tp-res-tvs');
+  if (!songPlay || !ch || ch.song !== r.songId) {
+    out.hidden = true;
+    btn.textContent = '⚔️ 친구에게 도전장';
+    return;
+  }
+  const win = r.tiles > ch.score;
+  const diff = Math.abs(r.tiles - ch.score);
+  out.className = `tp-res-tvs ${win ? 'win' : 'lose'}`;
+  out.innerHTML = win
+    ? `🎉 <b>${escapeHtml(ch.name)}</b> 님을 이겼어요! <small>+${fmt(diff)}점</small>`
+    : r.tiles === ch.score
+      ? `🤝 <b>${escapeHtml(ch.name)}</b> 님과 같은 점수!`
+      : `😤 <b>${escapeHtml(ch.name)}</b> 님까지 <b>${fmt(diff)}점</b> 모자라요`;
+  out.hidden = false;
+  btn.textContent = win ? '⚔️ 이겼다고 도전장 보내기' : '⚔️ 친구에게 도전장';
+}
+function sendTileChallenge() {
+  const r = tp.last;
+  if (!r || r.practice || !(r.tiles > 0)) return;
+  const nick = load('nick', '') || cleanName((state.me && state.me.player && state.me.player.username) || '');
+  if (!nick) {
+    state.nickFor = 'tile';
+    $('#nick-input').value = '';
+    openModal('modal-nick');
+    setTimeout(() => $('#nick-input').focus(), 50);
+    return;
+  }
+  shareTileChallenge(nick);
+}
+async function shareTileChallenge(nick) {
+  const r = tp.last;
+  const song = r && tileSong(tileId(r.songId));
+  if (!song) return;
+  const code = encodeTileChallenge({ name: nick, song: r.songId, score: r.tiles, laps: r.laps, stars: r.stars, gems: r.gems || 0 });
+  const url = `${siteUrl()}?tc=${code}`;
+  const text = `${nick}의 피아노 타일 도전장! 🎹 ${song.level.name} ${fmt(r.tiles)}점${r.gems ? ` 💎${r.gems}` : ''}. 넘을 수 있어?`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: `${CONFIG.appName} 타일 도전장`, text, url });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
+  const ok = await copyText(`${text} ${url}`);
+  toast(ok ? '도전장 링크를 복사했어요! 카톡·DM에 붙여넣어 보내세요' : '링크를 복사하지 못했어요', 3200);
+}
+function openIncomingTvs(ch) {
+  const song = tileSong(tileId(ch.song));
+  if (!song) return;
+  state.vsIncoming = null;
+  state.tvsIncoming = ch;
+  $('#vs-in-name').textContent = ch.name;
+  $('#vs-in-level').textContent = `🎹 피아노 타일 · ${song.level.name}`;
+  $('#vs-in-score').textContent = `${fmt(ch.score)}점`;
+  $('#vs-in-stars').innerHTML = starsHTML(ch.stars) + (ch.gems ? ` <span class="vs-gems">💎×${ch.gems}</span>` : '');
+  $('#vs-in-hint').textContent = '치는 동안 화면 위에 친구 점수까지 남은 점수가 보여요. 넘어 보세요!';
+  openModal('modal-vs');
+}
+
 // ----- 🐢 타일 느리게 연습 (2026-12-01 DM '피아노도 속도조절 연습 기능 추가해 주세요') -----
 //   곡 판만 (대결·유저 맵·최신곡·영상 찍기 X). 빠르기 고르는 창 = 곡 표지 창·일시정지·죽었을 때 창·결과 카드에서
 const tpr = { song: null };
@@ -7990,6 +8064,8 @@ function tilePracticeEnd(r) {
   $('#tp-res-gift').hidden = true;
   $('#tp-res-gift').innerHTML = '';
   $('#tp-res-vs').hidden = true;
+  $('#tp-res-tvs').hidden = true;
+  $('#tp-tvs').hidden = true;
   $('#tp-res-maprank').hidden = true;
   $('#tp-res-btns').hidden = false;
   $('[data-action="tp-rank"]').hidden = false;
@@ -9238,6 +9314,7 @@ const ACTIONS = {
     tileBack();
   },
   'tp-rank': () => openS2Rank('song', tp.song),
+  'tile-tvs-send': sendTileChallenge,
   'login-open': () => openLogin(),
   'login-kakao': () => kakaoGo('login'),
   'login-google': () => oauthGo('google', 'login'),
@@ -9437,9 +9514,18 @@ const ACTIONS = {
   'send-vs': sendChallenge,
   'close-vs': () => {
     state.vsIncoming = null;
+    state.tvsIncoming = null;
     closeModal('modal-vs');
   },
   'accept-vs': () => {
+    const tch = state.tvsIncoming;
+    if (tch) {
+      closeModal('modal-vs');
+      state.tvsIncoming = null;
+      state.tvs = tch;
+      if (s2On()) tilePlay(tch.song);
+      return;
+    }
     const ch = state.vsIncoming;
     closeModal('modal-vs');
     if (!ch) return;
@@ -9456,7 +9542,9 @@ const ACTIONS = {
     }
     save('nick', nick);
     closeModal('modal-nick');
-    shareChallenge(nick);
+    if (state.nickFor === 'tile') shareTileChallenge(nick);
+    else shareChallenge(nick);
+    state.nickFor = null;
   },
   'tune-sync': () => {
     const b = $('.res-tune');
@@ -10363,6 +10451,17 @@ async function boot() {
       history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch {}
     if (ch) openIncomingVs(ch);
+    else toast('도전장 링크가 깨졌어요. 다시 받아 주세요!', 3000);
+  }
+  // 🎹 친구가 보낸 타일 도전장 링크로 들어옴
+  if (params.get('tc')) {
+    const ch = decodeTileChallenge(params.get('tc'));
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete('tc');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch {}
+    if (ch && s2On()) openIncomingTvs(ch);
     else toast('도전장 링크가 깨졌어요. 다시 받아 주세요!', 3000);
   }
   document.documentElement.dataset.api = state.api.mode;
