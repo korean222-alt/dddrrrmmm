@@ -29610,6 +29610,8 @@ const FAIL_SECS = [8, 12, 18, 25];
 /** 🎬 /?reel=이름 으로 바로 여는 릴스 설정 */
 const REEL_PRESETS = {
   campa: { format: 'fail', level: 24, failSec: 12, top: '라 캄파넬라 엄지로 치기', bottom: '이거 깰 수 있는 사람?' },
+  xmas: { format: 'quiz', level: 21, bars: 8, top: '이 캐롤 제목 맞혀봐!', bottom: '정답은 영상 끝에 · 댓글로 먼저!' },
+  tell: { format: 'fail', level: 15, failSec: 12, top: '윌리엄 텔 서곡 엄지로 치기', bottom: '이거 깰 수 있는 사람?' },
 };
 /** 실패 영상 판: 탈락 시점(첫 콩부터 초)을 곡 길이 안으로 */
 function failLevel(lv) {
@@ -35172,7 +35174,8 @@ async function boot() {
   // 🖼 릴스 썸네일 만들기 (운영자 전용): /?thumb=okay 로 들어오면 이 기기에서 켜지고 영상 찍기 화면으로, ?thumb=off 면 끔
   // 🎬 릴스 바로 찍기 링크 (2026-12-04 사용자 '프레임 낮아서 내가 직접 녹화할게 툴 만들어줘'):
   //   /?reel=campa → 영상 찍기가 💀 라 캄파넬라 실패 영상(12초 탈락·자동 연주·파일 저장)으로 맞춰져 열림, 「녹화 시작」만 누르면 됨
-  //   직접: /?reel=1&fmt=fail|play|quiz&lv=곡번호&fail=8|12|18|25&top=위문구&bottom=끝문구 — 화면 어디에도 링크 안 둠
+  //   xmas = 🎄 위 위시 유 노래 맞히기(8마디) · tell = 💀 윌리엄 텔 실패
+  //   직접: /?reel=1&fmt=fail|play|quiz&lv=곡번호&fail=8|12|18|25&bars=8|12|0&top=위문구&bottom=끝문구 — 화면 어디에도 링크 안 둠
   const reel = params.get('reel');
   if (reel) {
     const pre = REEL_PRESETS[reel] || {};
@@ -35184,6 +35187,8 @@ async function boot() {
     if (lv && getLevel(lv)) st.level = lv;
     const fs = Number(q('fail') || pre.failSec);
     if (FAIL_SECS.includes(fs)) st.failSec = fs;
+    const qb = Number(q('bars') ?? pre.bars);
+    if (QUIZ_BARS.includes(qb)) st.quizBars = qb;
     st.mode = 'auto';
     st.file = true;
     st.skin = q('skin') === '0' ? false : st.skin;
@@ -35192,7 +35197,7 @@ async function boot() {
     save('thumbTool', true);
     try {
       const u = new URL(location.href);
-      ['reel', 'fmt', 'lv', 'fail', 'top', 'bottom', 'skin'].forEach((k) => u.searchParams.delete(k));
+      ['reel', 'fmt', 'lv', 'fail', 'bars', 'top', 'bottom', 'skin'].forEach((k) => u.searchParams.delete(k));
       history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch {}
     setTimeout(() => {
