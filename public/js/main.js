@@ -4748,6 +4748,10 @@ const isQuizFormat = () => state.studio.format === 'quiz';
 /** 💀 실패 영상: 잘 치다가 일부러 MISS 를 줄줄이 → 하트가 다 떨어져 끝 → 도발 문구 */
 const isFailFormat = () => state.studio.format === 'fail';
 const FAIL_SECS = [8, 12, 18, 25];
+/** 🎬 /?reel=이름 으로 바로 여는 릴스 설정 */
+const REEL_PRESETS = {
+  campa: { format: 'fail', level: 24, failSec: 12, top: '라 캄파넬라 엄지로 치기', bottom: '이거 깰 수 있는 사람?' },
+};
 /** 실패 영상 판: 탈락 시점(첫 콩부터 초)을 곡 길이 안으로 */
 function failLevel(lv) {
   const total = (lv.bars.length * 4 * 60) / lv.bpm;
@@ -10307,6 +10311,42 @@ async function boot() {
     if (state.roomClient.isHost) state.roomClient.send({ level: /^t\d+$/.test(e.target.value) ? e.target.value : Number(e.target.value) }, true);
   });
   // 🖼 릴스 썸네일 만들기 (운영자 전용): /?thumb=okay 로 들어오면 이 기기에서 켜지고 영상 찍기 화면으로, ?thumb=off 면 끔
+  // 🎬 릴스 바로 찍기 링크 (2026-12-04 사용자 '프레임 낮아서 내가 직접 녹화할게 툴 만들어줘'):
+  //   /?reel=campa → 영상 찍기가 💀 라 캄파넬라 실패 영상(12초 탈락·자동 연주·파일 저장)으로 맞춰져 열림, 「녹화 시작」만 누르면 됨
+  //   직접: /?reel=1&fmt=fail|play|quiz&lv=곡번호&fail=8|12|18|25&top=위문구&bottom=끝문구 — 화면 어디에도 링크 안 둠
+  const reel = params.get('reel');
+  if (reel) {
+    const pre = REEL_PRESETS[reel] || {};
+    const q = (k) => params.get(k);
+    const st = state.studio;
+    st.game = 'drum';
+    st.format = ['fail', 'play', 'quiz'].includes(q('fmt')) ? q('fmt') : pre.format || 'fail';
+    const lv = Number(q('lv') || pre.level);
+    if (lv && getLevel(lv)) st.level = lv;
+    const fs = Number(q('fail') || pre.failSec);
+    if (FAIL_SECS.includes(fs)) st.failSec = fs;
+    st.mode = 'auto';
+    st.file = true;
+    st.skin = q('skin') === '0' ? false : st.skin;
+    if (q('top') ?? pre.top) st.top = q('top') ?? pre.top;
+    if (q('bottom') ?? pre.bottom) st.bottom = q('bottom') ?? pre.bottom;
+    save('thumbTool', true);
+    try {
+      const u = new URL(location.href);
+      ['reel', 'fmt', 'lv', 'fail', 'top', 'bottom', 'skin'].forEach((k) => u.searchParams.delete(k));
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch {}
+    setTimeout(() => {
+      $$('.modal').forEach((m) => (m.hidden = true));
+      openStudio();
+      // openStudio 가 저장된 문구를 넣으니 링크 문구로 한 번 더
+      if (st.top) $('#studio-top').value = st.top;
+      if (st.bottom) $('#studio-bottom').value = st.bottom;
+      fillFailLen();
+      fillQuizBars();
+      toast('🎬 설정 끝! 맨 아래 「녹화 시작」만 누르세요', 3500);
+    }, 300);
+  }
   const thumb = params.get('thumb');
   if (thumb === 'okay' || thumb === 'off') {
     save('thumbTool', thumb === 'okay');
