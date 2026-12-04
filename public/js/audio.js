@@ -7,7 +7,7 @@
 // - heardTime(): "지금 스피커에서 나오고 있는 소리"의 시각. 출력 지연까지 반영.
 
 import { STEPS_PER_BAR, COUNT_IN_BARS, OUTRO_BARS, tempoOf, parseMelody, chordAt, levelLanes, CHAR_LANES, KICK, SNARE, HAT, CRASH, TOM, pianoHarmony, pianoLeftHand } from './charts.js';
-import { arcOf, arcLevel, orchestraBar, dynOf } from './orchestra.js';
+import { arcOf, arcLevel, orchestraBar, dynOf, waltzStep, waltzMelody } from './orchestra.js';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -1074,8 +1074,20 @@ export class SongPlayer {
       if (this.autoChart && mb < chartBars) for (const lane of CHAR_LANES[this.level.bars[mb][s]] || []) a.playLane(lane, t, this.drumBus);
       return;
     }
+    // 🎻 왈츠 반주 곡(3/4 를 16칸 마디에 이어 붙인 곡, 🔔 캐롤 오브 더 벨즈): 4/4 반주 대신 쿵-짝-짝 · 오케스트라 (타일과 같은 소리)
+    if (song.waltz && mb < chartBars) return this._waltzStep(mb, s, t, sd);
     const ch = chordAt(song, mb, s);
 
+    if (mb >= chartBars && song.waltz) {
+      // 왈츠 곡 끝: 종소리가 멀어지듯 낮은 으뜸음 「동」 하나 (쾅 없이)
+      if (s === 0) {
+        const home = chordAt(song, 0, 0);
+        a.pianoOr('bass', t, home.root - 24, sd * 14, this.bus, 0.5);
+        a.glock(t, home.root + 24, this.bus, 0.45);
+        if (orch) a.orchNote('vc', t, home.root - 12, sd * 14, 0.35, this.bus, 0.05, 0.6);
+      }
+      return;
+    }
     if (mb >= chartBars) {
       // 아웃트로: 곡의 으뜸화음 한 방
       if (s === 0 && this.level.pianoOnly) {
@@ -1173,6 +1185,42 @@ export class SongPlayer {
     if (this.autoChart) {
       for (const lane of CHAR_LANES[this.level.bars[mb][s]] || []) if (!(this.level.tapMelody && lane === SNARE)) a.playLane(lane, t, this.drumBus);
     }
+  }
+
+  /** 🎻 왈츠 반주 한 칸 (orchestra.js waltzStep — 타일 _waltzBar 와 같은 소리). 쿵·짝은 내가 치니까 반주에선 뺌 */
+  _waltzStep(mb, s, t, sd) {
+    const a = this.audio;
+    const song = this.level.song;
+    const w = song.waltz;
+    const orch = a.orchestra && !this.level.pianoOnly;
+    const vv = this.arcV(mb);
+    const L = Math.floor(vv + 1e-6);
+    const dyn = dynOf(vv);
+    for (const o of waltzStep(w, mb * STEPS_PER_BAR + s - (w.pick || 0), L, dyn)) {
+      if (o.kick || o.snare) continue;
+      if (o.hat) a.hat(t, o.v, false, this.bus);
+      else if (o.sleigh) a.sleigh(t, o.v, this.bus);
+      else if (o.crash) {
+        if (!this.mineCrash) a.crash(t, this.bus, o.v);
+      } else if (o.piano != null) a.pianoOr('lead', t, o.piano, o.len * sd, this.bus, o.v);
+      else if (o.o && orch) a.orchNote(o.o, t, o.m, o.sec ?? Math.max(0.06, o.len * sd), o.v, this.bus, o.at, o.rel);
+    }
+    // 왼손(베이스)
+    for (const n of this.lowNotes) if (n.bar === mb && n.step === s) a.pianoOr('bass', t, n.midi, Math.max(0.3, Math.min(n.len, 4) * sd), this.bus, 0.52 * dyn);
+    // 멜로디: 피아노 + 셈여림 따라 바이올린·트롬본·글로켄
+    if (this.melodyBars) {
+      const mbar = mb % this.melodyBars;
+      for (const n of this.melody) {
+        if (n.bar !== mbar || n.step !== s) continue;
+        for (const o of waltzMelody(n.midi, Math.max(0.12, n.len * sd * 0.95), n.len >= 4, L, dyn)) {
+          if (o.glock) a.glock(t, o.glock, this.bus, o.v);
+          else if (o.o) {
+            if (orch) a.orchNote(o.o, t, o.m, o.sec, o.v, this.bus, o.at, o.rel);
+          } else a.pianoOr('lead', t, o.piano, o.sec, this.bus, o.v * 0.85);
+        }
+      }
+    }
+    if (this.autoChart) for (const lane of CHAR_LANES[this.level.bars[mb][s]] || []) a.playLane(lane, t, this.drumBus);
   }
 
   /** 팀파니 음높이: 뿌리음을 C2~B2 근처로 */

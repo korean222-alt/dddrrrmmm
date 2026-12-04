@@ -65,6 +65,8 @@ export const TILE_SONGS = [
   // 🎄 2026-12-03 크리스마스 신곡 (사용자 '신곡 만들자'): 드럼 크리스마스 곡(19·21)은 녹음 파일이라 멜로디가 없어서 타일 전용 곡으로 새로 적음
   { id: 102, diff: 1, pplus: true, newUntil: '2026-12-26', tag: '🎄' },
   { id: 103, diff: 2, pplus: true, newUntil: '2026-12-26', tag: '🎄' },
+  // 🔔 2026-12-04 신곡 캐롤 오브 더 벨즈 (드럼 25번과 같은 곡 — charts.js LEVELS 의 extra 곡, 3/4 = 왈츠 반주 song.waltz)
+  { id: 25, diff: 3, pplus: true, newUntil: '2026-12-28', tag: '🔔' },
 ];
 
 /**
@@ -244,6 +246,45 @@ const JINGLE_VERSE = [
 const JINGLE_VERSE_PROG = ['C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C', 'C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C G7'];
 const r = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 export const TILE_MEL = {
+  // 🔔 캐롤 오브 더 벨즈 (드럼 25번): 왈츠 반주·왼손은 드럼 단계 것 그대로 · tl = 타일 줄 자리 (4음 종소리가 1·2번 줄만 오가지 않게 직접 놓음)
+  25: {
+    bars: r(0, 29),
+    waltz: getLevel(25).song.waltz,
+    low: getLevel(25).song.low,
+    tl: [
+      '2...1.2.0...3...',
+      '2.3.1...0...1.0.',
+      '2...1...2.1.3...',
+      '2...1.2.0...3...',
+      '2.3.1...0...1.0.',
+      '2...1...2.1.3...',
+      '2...1.2.0...3...',
+      '2.3.1...0...1.0.',
+      '2...1...2.1.3...',
+      '2...1.2.0...3...',
+      '2.3.1...0...2.0.',
+      '3...2...1.2.0...',
+      '3...1.3.0...1...',
+      '2.1.3...2...1.2.',
+      '0...3...........',
+      '0...1.0.2...1...',
+      '2.1.3...2...1.2.',
+      '0...3...2.3.1...',
+      '0...2.0.3...2...',
+      '1.2.0...3...1.3.',
+      '0...3.2.1.0.1.2.',
+      '3...2.3.1...2...',
+      '1.2.0...3...1.3.',
+      '0...1...2.1.3...',
+      '2.1.0.1.2.3.0...',
+      '1.2.3...2...1.2.',
+      '0...3...2.3.1...',
+      '0...1.0.2...1...',
+      '2.1.3...2...1.2.',
+      '0...1...........',
+    ]
+[ 31, 46, 48, 33 ],
+  },
   // 🎄 위 위시 유 (TILE_LEVELS 103): 왈츠 반주 + 왼손(베이스)
   //   2026-12-03 사용자 '반주만 있어서 심심해, 웅장하게' → 피아노 독주 대신 🎻 왈츠 반주(TileGame _musicEvents waltz):
   //   3/4 마디(12칸, 못갖춘마디 4칸 뒤부터)마다 쿵-짝-짝 · 현악·호른·팀파니·썰매 방울, 절마다 커짐. low = 베이스
@@ -409,7 +450,8 @@ export function tileSource(songId) {
   const prog0 = base.prog || ['C'];
   const progAt = (i) => prog0[i % prog0.length];
   const f = TILE_MEL[songId];
-  if (!f) return { melody: base.melody, prog: base.melody.map((_, i) => progAt(i)) };
+  // 🎻 왈츠 반주 곡(드럼 단계에 song.waltz 가 있는 곡, 🔔 캐롤 오브 더 벨즈): 반주·왼손도 드럼 단계 것 그대로
+  if (!f) return { melody: base.melody, prog: base.melody.map((_, i) => progAt(i)), ...(base.waltz ? { waltz: base.waltz, low: base.low || null } : {}) };
   const melody = f.bars.map((b) => (typeof b === 'number' ? base.melody[b] : b));
   const pl = f.prog || f.bars;
   const prog = melody.map((_, i) => {

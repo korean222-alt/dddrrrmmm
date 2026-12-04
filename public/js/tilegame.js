@@ -22,7 +22,7 @@
 //   ⚔️ 대결(vs): 상대 점수 막대, maxLaps 바퀴(기본 3)에서 끝, 코인 파티 없음
 
 import { STEPS_PER_BAR, parseChord } from './charts.js';
-import { arcOf, arcLevel, orchestraBar, dynOf } from './orchestra.js';
+import { arcOf, arcLevel, orchestraBar, dynOf, waltzStep, waltzMelody } from './orchestra.js';
 import { tileLap, tileCourse, buildCourse, lapStars, MAX_LAPS, TILE_HEARTS, TILE_ROWS, tilePoints, HOLD_PTS, tileLevel, PPLUS_SEC } from './tiles.js';
 
 const FONT = "Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif";
@@ -385,65 +385,18 @@ export class TileGame {
    */
   _waltzBar(ev, { lap, b, ab, L, dyn, k, T }) {
     const w = lap.waltz;
-    const nW = w.chords.length;
-    const chordOf = (wb, bt) => {
-      const parts = String(w.chords[((wb % nW) + nW) % nW] || 'C').trim().split(/\s+/);
-      try {
-        return parseChord(bt < 2 ? parts[0] : parts[parts.length - 1]);
-      } catch {
-        return null;
-      }
-    };
-    const timp = (root) => {
-      let m = root;
-      while (m > 44) m -= 12;
-      while (m < 33) m += 12;
-      return m;
-    };
-    const boost = L >= 4 ? 1.3 : L >= 3 ? 1.12 : 1;
-    const orch = (t, o, m, d, v, at = 0.03, rel = 0.2) => ev.push({ t, orch: o, m, d, v: v * boost, at, rel });
     if (b === 0 && k > 0) ev.push({ t: T(ab), crash: true, v: 0.5 });
-    for (let e = 0; e < 16; e++) {
+    // 쿵-짝-짝 · 현악·호른·튜바·팀파니 · 썰매 방울 (orchestra.js waltzStep — 드럼 게임과 같이 씀)
+    //   바퀴 마지막 마디는 절 끝 팀파니 롤이 바퀴 밖까지 이어지게 8칸 더 봄 (롤만)
+    const eEnd = b === lap.bars - 1 ? 24 : 16;
+    for (let e = 0; e < eEnd; e++) {
       const t = T(ab + e);
       if (t < -0.02) continue;
-      const q = b * STEPS_PER_BAR + e - w.pick;
-      if (q < 0) continue; // 못갖춘마디: 멜로디만
-      if (q % 2 === 0 && L >= 1) {
-        const on = q % 4 === 0;
-        if (on || L >= 3) ev.push({ t, sleigh: true, v: (on ? (q % 12 === 0 ? 0.6 : 0.42) : 0.26) * dyn });
-      }
-      if (q % 4) continue;
-      const beat = q / 4;
-      const wb = Math.floor(beat / 3);
-      const bt = beat % 3;
-      const ch = chordOf(wb, bt);
-      if (!ch) continue;
-      const bs = T(ab + e + 4) - t; // 한 박(초)
-      const tri = ch.notes.slice(0, 3);
-      if (bt === 0) {
-        // 쿵: 큰북 · 현악 패드(마디 내내) · 세지면 튜바·팀파니
-        ev.push({ t, kick: true, v: (L <= 1 ? 0.5 : 0.68) * dyn });
-        const pv = (0.14 + 0.05 * L) * dyn;
-        for (const m of tri) orch(t, 'vln', m, bs * 2.9, pv, 0.08, 0.3);
-        orch(t, 'vc', ch.root - 12, bs * 2.9, pv + 0.1, 0.05, 0.3);
-        if (L >= 3) orch(t, 'tuba', ch.root - 24, bs * 0.9, 0.5 * dyn, 0.02, 0.15);
-        if (L >= 3) orch(t, 'timp', timp(ch.root), 1, 0.6 * dyn, 0, 0.4);
-        // 절 첫 마디: 심벌 쾅
-        if (L >= 2 && wb % 8 === 0 && wb > 0) ev.push({ t, crash: true, v: L >= 4 ? 0.5 : 0.38 });
-      } else {
-        // 짝-짝: 피아노 화음 · 하이햇 · 세지면 호른·작은북
-        for (const m of tri) ev.push({ t, m, d: bs * 0.75, v: (0.2 + 0.03 * L) * dyn });
-        ev.push({ t, hat: true, v: (bt === 1 ? 0.3 : 0.24) * dyn });
-        if (L >= 2) for (const m of tri) orch(t, 'br', m - 12, bs * 0.55, (0.16 + 0.05 * L) * dyn, 0.02, 0.1);
-        if (L >= 3) orch(t, 'vc', ch.notes[bt === 1 ? 1 : 2] - 12, bs * 0.4, 0.24 * dyn, 0.003, 0.05);
-        if (L >= 4) ev.push({ t, snare: true, v: (bt === 1 ? 0.22 : 0.18) * dyn });
-        // 절 끝 마디: 셋째 박부터 팀파니 롤 「두르르 → 쾅」
-        if (bt === 1 && wb % 8 === 7 && L >= 2) {
-          for (let i = 0; i < 8; i++) {
-            const tr = T(ab + e + i);
-            if (tr >= -0.02) orch(tr, 'timp', timp(ch.root), 0.4, (0.2 + (i / 8) * 0.45) * dyn, 0, 0.12);
-          }
-        }
+      for (const o of waltzStep(w, b * STEPS_PER_BAR + e - w.pick, L, dyn)) {
+        if (e >= 16 && !(o.o === 'timp' && o.sec === 0.4)) continue;
+        if (o.o) ev.push({ t, orch: o.o, m: o.m, d: o.sec ?? T(ab + e + o.len) - t, v: o.v, at: o.at, rel: o.rel });
+        else if (o.piano != null) ev.push({ t, m: o.piano, d: T(ab + e + o.len) - t, v: o.v });
+        else ev.push({ ...o, t });
       }
     }
     // 베이스 (왼손 low)
@@ -461,12 +414,11 @@ export class TileGame {
       const t = T(ab + s);
       if (t < -0.05) continue;
       const dur = Math.max(0.12, (T(ab + s + nt.len) - t) * 0.95);
-      const long = nt.len >= 4;
-      ev.push({ t, m: nt.midi, d: dur, v: 0.64 + 0.08 * L });
-      if (L >= 2) orch(t, 'vln', nt.midi, Math.max(0.16, dur), (long ? 0.3 + 0.06 * L : 0.2 + 0.05 * L) * dyn, long ? 0.03 : 0.004, long ? 0.15 : 0.06);
-      if (L >= 4 && nt.midi + 12 <= 93) orch(t, 'vln', nt.midi + 12, Math.max(0.16, dur), (long ? 0.3 : 0.2) * dyn, long ? 0.03 : 0.004, 0.1);
-      if (L >= 3 && long && nt.midi - 12 >= 43) orch(t, 'br', nt.midi - 12, dur, (L >= 4 ? 0.46 : 0.36) * dyn, 0.03, 0.15);
-      if (L >= 2 && long) ev.push({ t, glock: nt.midi + 12 <= 96 ? nt.midi + 12 : nt.midi, v: 0.5 + 0.1 * (L - 2) });
+      for (const o of waltzMelody(nt.midi, dur, nt.len >= 4, L, dyn)) {
+        if (o.o) ev.push({ t, orch: o.o, m: o.m, d: o.sec, v: o.v, at: o.at, rel: o.rel });
+        else if (o.glock) ev.push({ t, glock: o.glock, v: o.v });
+        else ev.push({ t, m: o.piano, d: o.sec, v: o.v });
+      }
     }
   }
 

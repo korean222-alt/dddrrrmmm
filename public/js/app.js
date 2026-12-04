@@ -1161,6 +1161,138 @@ const LEVELS = [
       'C...B...X.......',
     ],
   },
+  {
+    // 레온토비치 「쉬쉬드릭(Щедрик)」 (1916년, 레온토비치 1921년 사망 → 퍼블릭 도메인) — 영어로 「캐롤 오브 더 벨즈」 로 알려진 곡. 사단조 3/4
+    //   ⚠ 1936년 윌하우스키 영어 가사·편곡은 저작권이 남아 있어서 안 씀 → 원곡의 4음 종소리(B♭-A-B♭-G, ♩ ♪♪ ♩)만 가져와 우리가 편곡:
+    //   종 하나 → 내려가는 베이스(G-F-E♭-D) → 3도·6도 위로 겹쳐 울림 → 한 계단씩 오름 → 옥타브 위 투티 → 멀어지는 종소리 (3/4 마디 40개)
+    //   3/4 마디(12칸)를 위 위시 유(타일 103)처럼 16칸 마디에 이어 붙임 → 반주는 왈츠(song.waltz, orchestra.js waltzStep — 타일과 같은 소리)
+    //   채보: 어려움, 8분 칸만(144 BPM = 0.21초) → 다른 엄지 콩 0.2초↑ · 쌍은 정박만 (tasks/채보-만들때-주의.md)
+    id: 25,
+    extra: true,
+    name: '캐롤 오브 더 벨즈',
+    composer: '레온토비치',
+    tagline: '신곡! · 쉬지 않고 울리는 네 음 종소리 · 3박자 왈츠',
+    difficulty: 4,
+    bpm: 144,
+    theme: 'xmas', // 크리스마스 마을
+    newUntil: '2026-12-28',
+    song: {
+      prog: ['Gm'],
+      hat: '................',
+      bass: '................',
+      chord: '................',
+      // 🎻 왈츠 반주: 3/4 마디마다 코드 ('_' = 화음 없이 종만, 'Gm/F' = 베이스 F), 절 첫 마디 = 심벌·바로 앞 마디 = 팀파니 롤
+      waltz: {
+        pick: 0,
+        sections: [4, 12, 20, 28],
+        bassLo: 48,
+        chords: [
+          '_', '_', 'Gm', 'Gm', 'Gm', 'Gm/F', 'Eb', 'Gm/D',
+          'Gm', 'Gm/F', 'Eb', 'Gm/D', 'Gm', 'Gm/F', 'Eb', 'Gm/D',
+          'Cm', 'Gm', 'D7', 'D7', 'Gm', 'F', 'Gm', 'Cm',
+          'Bb', 'Eb', 'D', 'D7', 'Gm', 'Gm/F', 'Eb', 'Gm/D',
+          'Cm', 'D7', 'Gm', 'Gm/F', 'Eb', 'Gm/D', 'Gm', 'Gm',
+        ],
+      },
+      // 왼손(베이스): 3/4 마디마다 점2분
+      low: [
+        '_:16',
+        '_:8 G2:8',
+        '_:4 G2:12',
+        'G2:12 F2:4',
+        '_:8 Eb2:8',
+        '_:4 D2:12',
+        'G2:12 F2:4',
+        '_:8 Eb2:8',
+        '_:4 D2:12',
+        'G2:12 F2:4',
+        '_:8 Eb2:8',
+        '_:4 D2:12',
+        'C3:12 G2:4',
+        '_:8 D2:8',
+        '_:4 D2:12',
+        'G2:12 F2:4',
+        '_:8 G2:8',
+        '_:4 C3:12',
+        'Bb2:12 Eb2:4',
+        '_:8 D2:8',
+        '_:4 D2:12',
+        'G2:12 F2:4',
+        '_:8 Eb2:8',
+        '_:4 D2:12',
+        'C3:12 D2:4',
+        '_:8 G2:8',
+        '_:4 F2:12',
+        'Eb2:12 D2:4',
+        '_:8 G2:8',
+        '_:4 G2:12',
+      ],
+      melody: [
+        'Bb4:4 A4:2 Bb4:2 G4:4 Bb4:4',
+        'A4:2 Bb4:2 G4:4 Bb4:4 A4:2 Bb4:2',
+        'G4:4 Bb4:4 A4:2 Bb4:2 G4:4',
+        'Bb4:4 A4:2 Bb4:2 G4:4 Bb4:4',
+        'A4:2 Bb4:2 G4:4 Bb4:4 A4:2 Bb4:2',
+        'G4:4 Bb4:4 A4:2 Bb4:2 G4:4',
+        'Bb4:4 A4:2 Bb4:2 G4:4 Bb4:4',
+        'A4:2 Bb4:2 G4:4 Bb4:4 A4:2 Bb4:2',
+        'G4:4 Bb4:4 A4:2 Bb4:2 G4:4',
+        'D5:4 C5:2 D5:2 Bb4:4 D5:4',
+        'C5:2 D5:2 Bb4:4 D5:4 C5:2 D5:2',
+        'Bb4:4 D5:4 C5:2 D5:2 Bb4:4',
+        'G5:4 F5:2 G5:2 Eb5:4 D5:4',
+        'C5:2 D5:2 Bb4:4 C5:4 Bb4:2 C5:2',
+        'A4:4 D5:12',
+        'Bb4:4 A4:2 Bb4:2 G4:4 C5:4',
+        'Bb4:2 C5:2 A4:4 D5:4 C5:2 D5:2',
+        'Bb4:4 Eb5:4 D5:2 Eb5:2 C5:4',
+        'F5:4 Eb5:2 F5:2 D5:4 G5:4',
+        'F5:2 G5:2 Eb5:4 A5:4 G5:2 A5:2',
+        'F#5:4 D6:2 C6:2 Bb5:2 A5:2 G5:2 F#5:2',
+        'Bb5:4 A5:2 Bb5:2 G5:4 Bb5:4',
+        'A5:2 Bb5:2 G5:4 Bb5:4 A5:2 Bb5:2',
+        'G5:4 Bb5:4 A5:2 Bb5:2 G5:4',
+        'G5:2 F5:2 Eb5:2 D5:2 C5:2 Bb4:2 A4:4',
+        'Bb4:2 C5:2 D5:4 Bb4:4 A4:2 Bb4:2',
+        'G4:4 Bb4:4 A4:2 Bb4:2 G4:4',
+        'Bb4:4 A4:2 Bb4:2 G4:4 Bb4:4',
+        'A4:2 Bb4:2 G4:4 Bb4:4 A4:2 Bb4:2',
+        'G4:4 G4:12',
+      ],
+    },
+    bars: [
+      'K...S...S...K...',
+      'S.H.S...K...S...',
+      'S...K...S.H.S.H.',
+      'C...S.H.S...K...',
+      'S.K.S...K...S.H.',
+      'S...K...S.K.S.S.',
+      'K...S.H.S...K...',
+      'S.K.S...K...S.H.',
+      'S...K...S.K.T...',
+      'X...S.H.K...K...',
+      'S.H.K...T...S.H.',
+      'K...K...S.K.S...',
+      'C...S.H.K...K...',
+      'S.H.K...T...S.T.',
+      'S...K...H...H...',
+      'B...S.H.K...K...',
+      'S.H.T...K...S.H.',
+      'K...T...S.H.T...',
+      'K...S.H.K...T...',
+      'S.H.T...K...S.K.',
+      'S...K.S.K.S.T.S.',
+      'C...S.H.K...X...',
+      'S.H.K...B...S.H.',
+      'K...X...S.K.S...',
+      'T.S.T.S.K.S.K...',
+      'S.H.S...C...S.H.',
+      'S...K...S.H.S...',
+      'K...S...S...K...',
+      'S.H.S...K...S...',
+      'S...X...........',
+    ],
+  },
 ];
 /** 본편 밖 곡 (🎄 이벤트·🎭 장거리·🔔 신곡): 앞 단계 안 깨도 열림, 총 등수·무제한·멀티 대결 밖 */
 const isSideLevel = (l) => !!(l && (l.xmas || l.long || l.extra));
@@ -2116,6 +2248,8 @@ const TILE_SONGS = [
   // 🎄 2026-12-03 크리스마스 신곡 (사용자 '신곡 만들자'): 드럼 크리스마스 곡(19·21)은 녹음 파일이라 멜로디가 없어서 타일 전용 곡으로 새로 적음
   { id: 102, diff: 1, pplus: true, newUntil: '2026-12-26', tag: '🎄' },
   { id: 103, diff: 2, pplus: true, newUntil: '2026-12-26', tag: '🎄' },
+  // 🔔 2026-12-04 신곡 캐롤 오브 더 벨즈 (드럼 25번과 같은 곡 — charts.js LEVELS 의 extra 곡, 3/4 = 왈츠 반주 song.waltz)
+  { id: 25, diff: 3, pplus: true, newUntil: '2026-12-28', tag: '🔔' },
 ];
 
 /**
@@ -2295,6 +2429,45 @@ const JINGLE_VERSE = [
 const JINGLE_VERSE_PROG = ['C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C', 'C', 'C', 'C', 'F', 'F', 'G', 'G7', 'C G7'];
 const r = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const TILE_MEL = {
+  // 🔔 캐롤 오브 더 벨즈 (드럼 25번): 왈츠 반주·왼손은 드럼 단계 것 그대로 · tl = 타일 줄 자리 (4음 종소리가 1·2번 줄만 오가지 않게 직접 놓음)
+  25: {
+    bars: r(0, 29),
+    waltz: getLevel(25).song.waltz,
+    low: getLevel(25).song.low,
+    tl: [
+      '2...1.2.0...3...',
+      '2.3.1...0...1.0.',
+      '2...1...2.1.3...',
+      '2...1.2.0...3...',
+      '2.3.1...0...1.0.',
+      '2...1...2.1.3...',
+      '2...1.2.0...3...',
+      '2.3.1...0...1.0.',
+      '2...1...2.1.3...',
+      '2...1.2.0...3...',
+      '2.3.1...0...2.0.',
+      '3...2...1.2.0...',
+      '3...1.3.0...1...',
+      '2.1.3...2...1.2.',
+      '0...3...........',
+      '0...1.0.2...1...',
+      '2.1.3...2...1.2.',
+      '0...3...2.3.1...',
+      '0...2.0.3...2...',
+      '1.2.0...3...1.3.',
+      '0...3.2.1.0.1.2.',
+      '3...2.3.1...2...',
+      '1.2.0...3...1.3.',
+      '0...1...2.1.3...',
+      '2.1.0.1.2.3.0...',
+      '1.2.3...2...1.2.',
+      '0...3...2.3.1...',
+      '0...1.0.2...1...',
+      '2.1.3...2...1.2.',
+      '0...1...........',
+    ]
+[ 31, 46, 48, 33 ],
+  },
   // 🎄 위 위시 유 (TILE_LEVELS 103): 왈츠 반주 + 왼손(베이스)
   //   2026-12-03 사용자 '반주만 있어서 심심해, 웅장하게' → 피아노 독주 대신 🎻 왈츠 반주(TileGame _musicEvents waltz):
   //   3/4 마디(12칸, 못갖춘마디 4칸 뒤부터)마다 쿵-짝-짝 · 현악·호른·팀파니·썰매 방울, 절마다 커짐. low = 베이스
@@ -2460,7 +2633,8 @@ function tileSource(songId) {
   const prog0 = base.prog || ['C'];
   const progAt = (i) => prog0[i % prog0.length];
   const f = TILE_MEL[songId];
-  if (!f) return { melody: base.melody, prog: base.melody.map((_, i) => progAt(i)) };
+  // 🎻 왈츠 반주 곡(드럼 단계에 song.waltz 가 있는 곡, 🔔 캐롤 오브 더 벨즈): 반주·왼손도 드럼 단계 것 그대로
+  if (!f) return { melody: base.melody, prog: base.melody.map((_, i) => progAt(i)), ...(base.waltz ? { waltz: base.waltz, low: base.low || null } : {}) };
   const melody = f.bars.map((b) => (typeof b === 'number' ? base.melody[b] : b));
   const pl = f.prog || f.bars;
   const prog = melody.map((_, i) => {
@@ -3215,6 +3389,8 @@ const __m_orchestra = (() => {
 //   ⚠ 소리만 바뀜: 박자·타일·채보·점수·서버 검사는 그대로 (진짜로 빨라지게 하면 타일 시각이 바뀌어 랭킹에 영향 → 안 함)
 //   드럼 게임(audio.js SongPlayer)과 피아노 타일(tilegame.js)이 같이 씀. 쿵·짝·하이햇은 각자 (드럼 게임은 내가 침)
 
+const { parseChord } = __m_charts;
+
 /** 곡마다 셈여림 흐름. 없으면 classic (드럼 곡 epic 은 epic) */
 const SONG_ARC = {
   1: 'gentle', // 작은 별
@@ -3243,6 +3419,7 @@ const SONG_ARC = {
   102: 'lively', // 🎄 데크 더 홀즈
   103: 'build', // 🎄 위 위시 유 — 절마다 커짐
   24: 'build', // 라 캄파넬라 — 종소리로 시작해 끝에 몰아침
+  25: 'bells', // 🔔 캐롤 오브 더 벨즈 — 종소리 하나로 시작해 투티 → 끝은 멀어지는 종소리
 };
 
 function arcOf(level) {
@@ -3270,6 +3447,13 @@ function arcLevel(shape, b, n, lap = 0) {
     case 'epic':
       v = b < 2 && lap === 0 ? 3 : 4;
       break;
+    case 'bells': {
+      // 🔔 캐롤 오브 더 벨즈: 3/4 쯤까지 한 줄로 커져 투티 → 마지막 몇 마디는 종소리가 멀어지듯 작아짐
+      const fade = Math.round(n * 0.86);
+      v = b >= fade ? Math.max(1, 3 - (b - fade)) : 1 + 3 * Math.min(1, b / (n * 0.7));
+      v += lap * 1.4;
+      break;
+    }
     case 'hot':
       v = b < 1 && lap === 0 ? 2 : tail ? 4 : 3;
       v += lap;
@@ -3406,7 +3590,103 @@ function dynOf(v) {
   return 0.7 + 0.3 * (v / 4);
 }
 
-return { SONG_ARC, arcOf, arcLevel, orchestraBar, dynOf };
+// ---------------------------------------------------------------
+// 🎻 왈츠(3/4) 반주 — 3/4 곡을 16칸 마디에 이어 붙인 곡이 씀 (🎄 위 위시 유 타일 · 🔔 캐롤 오브 더 벨즈 드럼·타일)
+//   4/4 반주를 얹으면 박이 어긋나서, 3/4 마디(12칸)마다 쿵-짝-짝 · 현악 패드 · 호른 · 튜바 · 팀파니 · 썰매 방울
+//   w = { pick: 못갖춘마디 칸 수, chords: 3/4 마디마다 코드, sections?: 절 첫 마디 번호들(없으면 8마디마다), bassLo?: 베이스 음 아래 끝(미디) }
+//     코드 'C D' = 둘째 박까지 C · 셋째 박 D / 'Gm/F' = 화음 Gm, 베이스 F / '_' = 화음 없음(멜로디·방울만)
+// ---------------------------------------------------------------
+const waltzTimp = timpOf;
+/** 3/4 마디 wb 의 bt 번째 박(0~2) 코드 → { notes, bass } (없으면 null) */
+function waltzChord(w, wb, bt) {
+  const nW = w.chords.length;
+  const parts = String(w.chords[((wb % nW) + nW) % nW] || 'C').trim().split(/\s+/);
+  const name = bt < 2 ? parts[0] : parts[parts.length - 1];
+  try {
+    const [top, low] = name.split('/');
+    const ch = parseChord(top);
+    let bass = ch.root;
+    if (low) {
+      // 슬래시 베이스: 화음 뿌리음 바로 아래(같거나 낮은) 그 음
+      const pc = (parseChord(low).root % 12 + 12) % 12;
+      bass = ch.root - ((ch.root % 12 - pc + 12) % 12);
+    }
+    if (w.bassLo) {
+      while (bass < w.bassLo) bass += 12;
+      while (bass >= w.bassLo + 12) bass -= 12;
+    }
+    return { notes: ch.notes, root: ch.root, bass };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 왈츠 반주 한 칸: q = 못갖춘마디를 뺀 칸 번호(0부터), L = 셈여림 단계(0~4 정수), dyn = dynOf
+ *   돌려주는 것 (len = 16분 칸 수, sec = 초):
+ *   { kick|snare|hat|sleigh|crash: true, v } · { piano: 미디, len, v } · { o: 악기, m, len|sec, v, at, rel }
+ */
+function waltzStep(w, q, L, dyn) {
+  const out = [];
+  if (q < 0) return out; // 못갖춘마디: 멜로디만
+  const boost = L >= 4 ? 1.3 : L >= 3 ? 1.12 : 1;
+  const orch = (o, m, len, v, at = 0.03, rel = 0.2, sec) => out.push({ o, m, len, sec, v: v * boost, at, rel });
+  if (q % 2 === 0 && L >= 1) {
+    const on = q % 4 === 0;
+    if (on || L >= 3) out.push({ sleigh: true, v: (on ? (q % 12 === 0 ? 0.6 : 0.42) : 0.26) * dyn });
+  }
+  const beat = Math.floor(q / 4);
+  const wb = Math.floor(beat / 3);
+  const bt = beat % 3;
+  // 절 첫 마디(심벌 쾅) · 절 끝 마디(팀파니 롤)
+  const secStart = (x) => (Array.isArray(w.sections) ? w.sections.includes(x) : x % 8 === 0);
+  // 절 끝 마디: 둘째 박부터 팀파니 롤 「두르르 → 쾅」 (16분 8번)
+  if (L >= 2 && secStart(wb + 1) && bt >= 1) {
+    const ch1 = waltzChord(w, wb, 1);
+    const i = q - (wb * 12 + 4);
+    if (ch1) orch('timp', waltzTimp(ch1.bass), 0, (0.2 + (i / 8) * 0.45) * dyn, 0, 0.12, 0.4);
+  }
+  if (q % 4) return out;
+  const ch = waltzChord(w, wb, bt);
+  if (!ch) return out;
+  const tri = ch.notes.slice(0, 3);
+  if (bt === 0) {
+    // 쿵: 큰북 · 현악 패드(마디 내내) · 세지면 튜바·팀파니
+    out.push({ kick: true, v: (L <= 1 ? 0.5 : 0.68) * dyn });
+    const pv = (0.14 + 0.05 * L) * dyn;
+    for (const m of tri) orch('vln', m, 4 * 2.9, pv, 0.08, 0.3);
+    orch('vc', ch.bass - 12, 4 * 2.9, pv + 0.1, 0.05, 0.3);
+    if (L >= 3) orch('tuba', ch.bass - 24, 4 * 0.9, 0.5 * dyn, 0.02, 0.15);
+    if (L >= 3) orch('timp', waltzTimp(ch.bass), 0, 0.6 * dyn, 0, 0.4, 1);
+    // 절 첫 마디: 심벌 쾅
+    if (L >= 2 && secStart(wb) && wb > 0) out.push({ crash: true, v: L >= 4 ? 0.5 : 0.38 });
+  } else {
+    // 짝-짝: 피아노 화음 · 하이햇 · 세지면 호른·작은북
+    for (const m of tri) out.push({ piano: m, len: 4 * 0.75, v: (0.2 + 0.03 * L) * dyn });
+    out.push({ hat: true, v: (bt === 1 ? 0.3 : 0.24) * dyn });
+    if (L >= 2) for (const m of tri) orch('br', m - 12, 4 * 0.55, (0.16 + 0.05 * L) * dyn, 0.02, 0.1);
+    if (L >= 3) orch('vc', ch.notes[bt === 1 ? 1 : 2] - 12, 4 * 0.4, 0.24 * dyn, 0.003, 0.05);
+    if (L >= 4) out.push({ snare: true, v: (bt === 1 ? 0.22 : 0.18) * dyn });
+  }
+  return out;
+}
+
+/**
+ * 왈츠 반주 곡의 멜로디 음 하나: 피아노 + 바이올린(2↑) · 바이올린 옥타브 위(4) · 트롬본(3↑ 긴 음 옥타브 아래) · 글로켄(2↑ 긴 음)
+ *   dur = 소리 길이(초), long = 4분음표 이상
+ */
+function waltzMelody(midi, dur, long, L, dyn) {
+  const boost = L >= 4 ? 1.3 : L >= 3 ? 1.12 : 1;
+  const out = [{ piano: midi, sec: dur, v: 0.64 + 0.08 * L }];
+  const d = Math.max(0.16, dur);
+  if (L >= 2) out.push({ o: 'vln', m: midi, sec: d, v: (long ? 0.3 + 0.06 * L : 0.2 + 0.05 * L) * dyn * boost, at: long ? 0.03 : 0.004, rel: long ? 0.15 : 0.06 });
+  if (L >= 4 && midi + 12 <= 93) out.push({ o: 'vln', m: midi + 12, sec: d, v: (long ? 0.3 : 0.2) * dyn * boost, at: long ? 0.03 : 0.004, rel: 0.1 });
+  if (L >= 3 && long && midi - 12 >= 43) out.push({ o: 'br', m: midi - 12, sec: dur, v: (L >= 4 ? 0.46 : 0.36) * dyn * boost, at: 0.03, rel: 0.15 });
+  if (L >= 2 && long) out.push({ glock: midi + 12 <= 96 ? midi + 12 : midi, v: 0.5 + 0.1 * (L - 2) });
+  return out;
+}
+
+return { SONG_ARC, arcOf, arcLevel, orchestraBar, dynOf, waltzChord, waltzStep, waltzMelody };
 })();
 
 // ---- audio.js ----
@@ -3420,7 +3700,7 @@ const __m_audio = (() => {
 // - heardTime(): "지금 스피커에서 나오고 있는 소리"의 시각. 출력 지연까지 반영.
 
 const { STEPS_PER_BAR, COUNT_IN_BARS, OUTRO_BARS, tempoOf, parseMelody, chordAt, levelLanes, CHAR_LANES, KICK, SNARE, HAT, CRASH, TOM, pianoHarmony, pianoLeftHand } = __m_charts;
-const { arcOf, arcLevel, orchestraBar, dynOf } = __m_orchestra;
+const { arcOf, arcLevel, orchestraBar, dynOf, waltzStep, waltzMelody } = __m_orchestra;
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -4487,8 +4767,20 @@ class SongPlayer {
       if (this.autoChart && mb < chartBars) for (const lane of CHAR_LANES[this.level.bars[mb][s]] || []) a.playLane(lane, t, this.drumBus);
       return;
     }
+    // 🎻 왈츠 반주 곡(3/4 를 16칸 마디에 이어 붙인 곡, 🔔 캐롤 오브 더 벨즈): 4/4 반주 대신 쿵-짝-짝 · 오케스트라 (타일과 같은 소리)
+    if (song.waltz && mb < chartBars) return this._waltzStep(mb, s, t, sd);
     const ch = chordAt(song, mb, s);
 
+    if (mb >= chartBars && song.waltz) {
+      // 왈츠 곡 끝: 종소리가 멀어지듯 낮은 으뜸음 「동」 하나 (쾅 없이)
+      if (s === 0) {
+        const home = chordAt(song, 0, 0);
+        a.pianoOr('bass', t, home.root - 24, sd * 14, this.bus, 0.5);
+        a.glock(t, home.root + 24, this.bus, 0.45);
+        if (orch) a.orchNote('vc', t, home.root - 12, sd * 14, 0.35, this.bus, 0.05, 0.6);
+      }
+      return;
+    }
     if (mb >= chartBars) {
       // 아웃트로: 곡의 으뜸화음 한 방
       if (s === 0 && this.level.pianoOnly) {
@@ -4586,6 +4878,42 @@ class SongPlayer {
     if (this.autoChart) {
       for (const lane of CHAR_LANES[this.level.bars[mb][s]] || []) if (!(this.level.tapMelody && lane === SNARE)) a.playLane(lane, t, this.drumBus);
     }
+  }
+
+  /** 🎻 왈츠 반주 한 칸 (orchestra.js waltzStep — 타일 _waltzBar 와 같은 소리). 쿵·짝은 내가 치니까 반주에선 뺌 */
+  _waltzStep(mb, s, t, sd) {
+    const a = this.audio;
+    const song = this.level.song;
+    const w = song.waltz;
+    const orch = a.orchestra && !this.level.pianoOnly;
+    const vv = this.arcV(mb);
+    const L = Math.floor(vv + 1e-6);
+    const dyn = dynOf(vv);
+    for (const o of waltzStep(w, mb * STEPS_PER_BAR + s - (w.pick || 0), L, dyn)) {
+      if (o.kick || o.snare) continue;
+      if (o.hat) a.hat(t, o.v, false, this.bus);
+      else if (o.sleigh) a.sleigh(t, o.v, this.bus);
+      else if (o.crash) {
+        if (!this.mineCrash) a.crash(t, this.bus, o.v);
+      } else if (o.piano != null) a.pianoOr('lead', t, o.piano, o.len * sd, this.bus, o.v);
+      else if (o.o && orch) a.orchNote(o.o, t, o.m, o.sec ?? Math.max(0.06, o.len * sd), o.v, this.bus, o.at, o.rel);
+    }
+    // 왼손(베이스)
+    for (const n of this.lowNotes) if (n.bar === mb && n.step === s) a.pianoOr('bass', t, n.midi, Math.max(0.3, Math.min(n.len, 4) * sd), this.bus, 0.52 * dyn);
+    // 멜로디: 피아노 + 셈여림 따라 바이올린·트롬본·글로켄
+    if (this.melodyBars) {
+      const mbar = mb % this.melodyBars;
+      for (const n of this.melody) {
+        if (n.bar !== mbar || n.step !== s) continue;
+        for (const o of waltzMelody(n.midi, Math.max(0.12, n.len * sd * 0.95), n.len >= 4, L, dyn)) {
+          if (o.glock) a.glock(t, o.glock, this.bus, o.v);
+          else if (o.o) {
+            if (orch) a.orchNote(o.o, t, o.m, o.sec, o.v, this.bus, o.at, o.rel);
+          } else a.pianoOr('lead', t, o.piano, o.sec, this.bus, o.v * 0.85);
+        }
+      }
+    }
+    if (this.autoChart) for (const lane of CHAR_LANES[this.level.bars[mb][s]] || []) a.playLane(lane, t, this.drumBus);
   }
 
   /** 팀파니 음높이: 뿌리음을 C2~B2 근처로 */
@@ -9705,6 +10033,7 @@ const THEME_GROUPS = [
   { from: 19, to: 22, key: 'xmas' }, // 🎄 크리스마스 이벤트 곡 (19·21·22)
   { from: 23, to: 23, key: 'hall' }, // 🎭 장거리 (네순 도르마)
   { from: 24, to: 24, key: 'hall' }, // 🔔 신곡 라 캄파넬라 (2026-12-01)
+  { from: 25, to: 25, key: 'xmas' }, // 🔔 신곡 캐롤 오브 더 벨즈 (2026-12-04)
 ];
 
 /** 그리그 무제한·레벨업 챌린지: Lv 이 오를 때마다 이 순서로 맵이 바뀜 */
@@ -13684,7 +14013,7 @@ const __m_tilegame = (() => {
 //   ⚔️ 대결(vs): 상대 점수 막대, maxLaps 바퀴(기본 3)에서 끝, 코인 파티 없음
 
 const { STEPS_PER_BAR, parseChord } = __m_charts;
-const { arcOf, arcLevel, orchestraBar, dynOf } = __m_orchestra;
+const { arcOf, arcLevel, orchestraBar, dynOf, waltzStep, waltzMelody } = __m_orchestra;
 const { tileLap, tileCourse, buildCourse, lapStars, MAX_LAPS, TILE_HEARTS, TILE_ROWS, tilePoints, HOLD_PTS, tileLevel, PPLUS_SEC } = __m_tiles;
 
 const FONT = "Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif";
@@ -14047,65 +14376,18 @@ class TileGame {
    */
   _waltzBar(ev, { lap, b, ab, L, dyn, k, T }) {
     const w = lap.waltz;
-    const nW = w.chords.length;
-    const chordOf = (wb, bt) => {
-      const parts = String(w.chords[((wb % nW) + nW) % nW] || 'C').trim().split(/\s+/);
-      try {
-        return parseChord(bt < 2 ? parts[0] : parts[parts.length - 1]);
-      } catch {
-        return null;
-      }
-    };
-    const timp = (root) => {
-      let m = root;
-      while (m > 44) m -= 12;
-      while (m < 33) m += 12;
-      return m;
-    };
-    const boost = L >= 4 ? 1.3 : L >= 3 ? 1.12 : 1;
-    const orch = (t, o, m, d, v, at = 0.03, rel = 0.2) => ev.push({ t, orch: o, m, d, v: v * boost, at, rel });
     if (b === 0 && k > 0) ev.push({ t: T(ab), crash: true, v: 0.5 });
-    for (let e = 0; e < 16; e++) {
+    // 쿵-짝-짝 · 현악·호른·튜바·팀파니 · 썰매 방울 (orchestra.js waltzStep — 드럼 게임과 같이 씀)
+    //   바퀴 마지막 마디는 절 끝 팀파니 롤이 바퀴 밖까지 이어지게 8칸 더 봄 (롤만)
+    const eEnd = b === lap.bars - 1 ? 24 : 16;
+    for (let e = 0; e < eEnd; e++) {
       const t = T(ab + e);
       if (t < -0.02) continue;
-      const q = b * STEPS_PER_BAR + e - w.pick;
-      if (q < 0) continue; // 못갖춘마디: 멜로디만
-      if (q % 2 === 0 && L >= 1) {
-        const on = q % 4 === 0;
-        if (on || L >= 3) ev.push({ t, sleigh: true, v: (on ? (q % 12 === 0 ? 0.6 : 0.42) : 0.26) * dyn });
-      }
-      if (q % 4) continue;
-      const beat = q / 4;
-      const wb = Math.floor(beat / 3);
-      const bt = beat % 3;
-      const ch = chordOf(wb, bt);
-      if (!ch) continue;
-      const bs = T(ab + e + 4) - t; // 한 박(초)
-      const tri = ch.notes.slice(0, 3);
-      if (bt === 0) {
-        // 쿵: 큰북 · 현악 패드(마디 내내) · 세지면 튜바·팀파니
-        ev.push({ t, kick: true, v: (L <= 1 ? 0.5 : 0.68) * dyn });
-        const pv = (0.14 + 0.05 * L) * dyn;
-        for (const m of tri) orch(t, 'vln', m, bs * 2.9, pv, 0.08, 0.3);
-        orch(t, 'vc', ch.root - 12, bs * 2.9, pv + 0.1, 0.05, 0.3);
-        if (L >= 3) orch(t, 'tuba', ch.root - 24, bs * 0.9, 0.5 * dyn, 0.02, 0.15);
-        if (L >= 3) orch(t, 'timp', timp(ch.root), 1, 0.6 * dyn, 0, 0.4);
-        // 절 첫 마디: 심벌 쾅
-        if (L >= 2 && wb % 8 === 0 && wb > 0) ev.push({ t, crash: true, v: L >= 4 ? 0.5 : 0.38 });
-      } else {
-        // 짝-짝: 피아노 화음 · 하이햇 · 세지면 호른·작은북
-        for (const m of tri) ev.push({ t, m, d: bs * 0.75, v: (0.2 + 0.03 * L) * dyn });
-        ev.push({ t, hat: true, v: (bt === 1 ? 0.3 : 0.24) * dyn });
-        if (L >= 2) for (const m of tri) orch(t, 'br', m - 12, bs * 0.55, (0.16 + 0.05 * L) * dyn, 0.02, 0.1);
-        if (L >= 3) orch(t, 'vc', ch.notes[bt === 1 ? 1 : 2] - 12, bs * 0.4, 0.24 * dyn, 0.003, 0.05);
-        if (L >= 4) ev.push({ t, snare: true, v: (bt === 1 ? 0.22 : 0.18) * dyn });
-        // 절 끝 마디: 셋째 박부터 팀파니 롤 「두르르 → 쾅」
-        if (bt === 1 && wb % 8 === 7 && L >= 2) {
-          for (let i = 0; i < 8; i++) {
-            const tr = T(ab + e + i);
-            if (tr >= -0.02) orch(tr, 'timp', timp(ch.root), 0.4, (0.2 + (i / 8) * 0.45) * dyn, 0, 0.12);
-          }
-        }
+      for (const o of waltzStep(w, b * STEPS_PER_BAR + e - w.pick, L, dyn)) {
+        if (e >= 16 && !(o.o === 'timp' && o.sec === 0.4)) continue;
+        if (o.o) ev.push({ t, orch: o.o, m: o.m, d: o.sec ?? T(ab + e + o.len) - t, v: o.v, at: o.at, rel: o.rel });
+        else if (o.piano != null) ev.push({ t, m: o.piano, d: T(ab + e + o.len) - t, v: o.v });
+        else ev.push({ ...o, t });
       }
     }
     // 베이스 (왼손 low)
@@ -14123,12 +14405,11 @@ class TileGame {
       const t = T(ab + s);
       if (t < -0.05) continue;
       const dur = Math.max(0.12, (T(ab + s + nt.len) - t) * 0.95);
-      const long = nt.len >= 4;
-      ev.push({ t, m: nt.midi, d: dur, v: 0.64 + 0.08 * L });
-      if (L >= 2) orch(t, 'vln', nt.midi, Math.max(0.16, dur), (long ? 0.3 + 0.06 * L : 0.2 + 0.05 * L) * dyn, long ? 0.03 : 0.004, long ? 0.15 : 0.06);
-      if (L >= 4 && nt.midi + 12 <= 93) orch(t, 'vln', nt.midi + 12, Math.max(0.16, dur), (long ? 0.3 : 0.2) * dyn, long ? 0.03 : 0.004, 0.1);
-      if (L >= 3 && long && nt.midi - 12 >= 43) orch(t, 'br', nt.midi - 12, dur, (L >= 4 ? 0.46 : 0.36) * dyn, 0.03, 0.15);
-      if (L >= 2 && long) ev.push({ t, glock: nt.midi + 12 <= 96 ? nt.midi + 12 : nt.midi, v: 0.5 + 0.1 * (L - 2) });
+      for (const o of waltzMelody(nt.midi, dur, nt.len >= 4, L, dyn)) {
+        if (o.o) ev.push({ t, orch: o.o, m: o.m, d: o.sec, v: o.v, at: o.at, rel: o.rel });
+        else if (o.glock) ev.push({ t, glock: o.glock, v: o.v });
+        else ev.push({ t, m: o.piano, d: o.sec, v: o.v });
+      }
     }
   }
 
@@ -23469,6 +23750,16 @@ const __m_news = (() => {
 
 const NEWS = [
   {
+    id: '2026-12-04a',
+    date: '12월 4일',
+    title: '🔔 신곡 「캐롤 오브 더 벨즈」 드럼·타일!',
+    items: [
+      '🥁 드럼 <b>🔔 신곡</b>(어려움)과 🎹 피아노 타일(어려움)에 <b>「캐롤 오브 더 벨즈」</b>가 같이 나왔어요',
+      '쉬지 않고 울리는 <b>네 음 종소리</b>가 점점 커져서 오케스트라로 — 반주는 3박자 <b>왈츠</b>',
+      '타일은 <b>✨ PERFECT+</b> · 시즌 2 랭킹에 바로 들어가요 · ⚔️ 타일 도전장도 돼요',
+    ],
+  },
+  {
     id: '2026-12-03b',
     date: '12월 3일',
     title: '🎄 크리스마스 신곡 2곡 · 타일 도전장!',
@@ -25495,8 +25786,8 @@ function renderLevels() {
     renderLongLevels();
     return;
   }
-  // 🔔 신곡 → 🎄 크리스마스 이벤트 곡 → 본편
-  const list = [...LEVELS.filter((l) => l.extra), ...LEVELS.filter((l) => l.xmas), ...MAIN_LEVELS].map((lv) => {
+  // 🔔 신곡(새로 나온 것 먼저) → 🎄 크리스마스 이벤트 곡 → 본편
+  const list = [...LEVELS.filter((l) => l.extra).reverse(), ...LEVELS.filter((l) => l.xmas), ...MAIN_LEVELS].map((lv) => {
     const prevLock = !isUnlocked(lv.id, bests);
     const closed = closedLocked(lv.id);
     const vLock = verifyLocked(lv.id);
@@ -32220,6 +32511,7 @@ const TILE_INFO = {
   17: '멕시코 민요로, 「바퀴벌레」 라는 뜻이에요. 멕시코 혁명 때 가사를 바꿔 가며 널리 불렀어요.',
   18: '베토벤이 1810년쯤 쓴 피아노 소품이에요. 「엘리제」 가 누구인지는 지금도 수수께끼예요. 악보 글씨를 「테레제」 로 잘못 읽었다는 이야기도 있어요.',
   24: '리스트가 1851년에 낸 「파가니니 대연습곡」 3번이에요. 「캄파넬라」 는 이탈리아어로 「작은 종」 이라는 뜻이고, 높은 D# 음이 종처럼 계속 울려요. 피아노 곡 중에서도 손꼽히게 어려운 곡이에요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
+  25: '우크라이나 작곡가 레온토비치가 1916년에 새해 민요 「쉬쉬드릭」 으로 만든 합창곡이에요. 제비가 날아와 풍년을 알려 주는 노래인데, 네 음이 종처럼 쉬지 않고 울려서 미국에서 「캐롤 오브 더 벨즈」 라는 크리스마스 노래가 됐어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   102: '웨일스 지방의 새해 노래 멜로디에 1862년 영어 가사가 붙은 캐럴이에요. 「팔라라라라」 후렴은 원래 하프 소리를 흉내 낸 거래요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   103: '영국 서쪽 지방에서 크리스마스에 집집마다 돌며 부르던 민요예요. 노래 중간에 「무화과 푸딩 가져와요!」 라고 조르는 가사가 있어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   101: '비발디가 1725년에 낸 바이올린 협주곡 「사계」 중 봄 1악장이에요. 악보에 봄을 노래하는 시를 적어 두었고, 중간에 바이올린이 새소리를 흉내 내요. ✨ 이 곡엔 PERFECT+ 가 있어요.',

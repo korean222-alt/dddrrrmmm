@@ -26,3 +26,37 @@ test('⚔️ 타일 도전장: 코드 → 그대로 돌아옴, 이상한 값은 
   assert.equal(decodeTileChallenge(encodeTileChallenge({ ...ch, score: 0 })), null, '0점');
   assert.equal(decodeTileChallenge('망가진코드'), null);
 });
+
+// 🔔 캐롤 오브 더 벨즈 (2026-12-04 사용자 '응 싹다 만들어' = 드럼·타일 둘 다)
+test('🔔 캐롤 오브 더 벨즈: 드럼 신곡(25) · 타일 · 왈츠 반주', async () => {
+  const { getLevel, isSideLevel, buildNotes, parseMelody, STEPS_PER_BAR } = await import('../public/js/charts.js');
+  const { waltzStep, waltzChord } = await import('../public/js/orchestra.js');
+  const lv = getLevel(25);
+  assert.ok(lv && lv.extra && isSideLevel(lv), '본편 밖 신곡');
+  assert.equal(lv.bars.length, lv.song.melody.length);
+  // 3/4 마디 40개 = 16칸 마디 30개, 코드도 40개
+  assert.equal(lv.song.melody.length * STEPS_PER_BAR, 40 * 12);
+  assert.equal(lv.song.waltz.chords.length, 40);
+  // 채보: 콩은 8분 칸에만 (144 BPM = 0.21초, 아이폰 터치 빠짐 규칙)
+  for (const row of lv.bars) for (let e = 1; e < 16; e += 2) assert.equal(row[e], '.', row);
+  assert.ok(buildNotes(lv).length > 120);
+  // 멜로디 음은 3/4 마디를 넘지 않음 (박이 어긋나지 않게)
+  for (const n of parseMelody(lv.song.melody)) {
+    const at = n.bar * 16 + n.step;
+    assert.ok(Math.floor(at / 12) === Math.floor((at + n.len - 1) / 12), `마디 넘음 ${n.bar}:${n.step}`);
+  }
+  // 슬래시 코드 = 베이스 음 (Gm/F → F), bassLo 로 내려가는 베이스가 이어짐
+  const w = lv.song.waltz;
+  assert.equal(waltzChord(w, 5, 0).bass % 12, 5);
+  assert.ok(waltzChord(w, 4, 0).bass > waltzChord(w, 5, 0).bass && waltzChord(w, 5, 0).bass > waltzChord(w, 6, 0).bass);
+  assert.equal(waltzChord(w, 0, 0), null, "'_' = 화음 없음");
+  // 절 첫 마디(sections)에만 심벌, 끝 페이드엔 없음
+  const crashAt = (wb) => waltzStep(w, wb * 12, 4, 1).some((o) => o.crash);
+  assert.ok(crashAt(12) && crashAt(28));
+  assert.ok(!crashAt(36));
+  // 타일: 같은 곡 · 왈츠 반주 · 같은 줄 연속 없음
+  const lap = tileLap(25);
+  assert.ok(lap.waltz && lap.low.length > 30);
+  for (let i = 1; i < lap.pattern.length; i++) assert.notEqual(lap.pattern[i].lane, lap.pattern[i - 1].lane, `타일 ${i}`);
+  assert.ok(tileCourse(25).points > 0);
+});
