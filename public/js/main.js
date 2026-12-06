@@ -7729,6 +7729,14 @@ function tileGiveUp() {
   closeModal('modal-tiledie');
   if (tp.game) tp.game.giveUp();
 }
+// ⌨ 타일 판: Esc·P = 일시정지 (치는 키는 TileGame 이 받음)
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+  if (!$('#screen-tplay')?.classList.contains('active') || !tp.game || tp.game.state !== 'playing') return;
+  if ($('#screen-tplay').classList.contains('reel')) return;
+  e.preventDefault();
+  tilePause();
+});
 function tilePause() {
   if (tp.game && tp.game.pause()) {
     const b = $('#tp-practice-p');

@@ -33,6 +33,13 @@ const disp = (px, w = 700) => `${w} ${Math.round(px)}px ${DISP}`;
 const ease = (k) => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BOUNCE_SEC = 0.12;
+/** ⌨ PC 키보드 줄 (왼쪽부터): D·F·J·K 가 기본 */
+export const TILE_KEYS = [
+  ['KeyD', 'KeyS', 'Digit1', 'ArrowLeft'],
+  ['KeyF', 'Digit2', 'ArrowDown'],
+  ['KeyJ', 'Digit3', 'ArrowUp'],
+  ['KeyK', 'KeyL', 'Digit4', 'ArrowRight'],
+];
 /** ⚔️ 상대가 먼저 쓰러지면 「승리!」를 이만큼 보여 준 뒤 결과 */
 const WIN_MS = 3000;
 const GRACE_SEC = 0.35;
@@ -182,6 +189,10 @@ export class TileGame {
     this._onPointerUp = (e) => this._release('p', e.pointerId);
     this._onTouchMove = (e) => this._touchMove(e);
     this._onPointerMove = (e) => this.holds.length && this._moveHold('p', e.pointerId, e.clientY);
+    this._onKey = (e) => this._key(e);
+    this._onKeyUp = (e) => {
+      if (TILE_KEYS.some((k) => k.includes(e.code))) this._release('k', e.code);
+    };
   }
 
   _partyRange() {
@@ -541,6 +552,8 @@ export class TileGame {
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('pointercancel', this._onPointerUp);
     window.addEventListener('pointermove', this._onPointerMove);
+    window.addEventListener('keydown', this._onKey);
+    window.addEventListener('keyup', this._onKeyUp);
     this.lastFrame = performance.now();
     if (this.vs && delay > 0) {
       this._begin(performance.now(), delay);
@@ -645,6 +658,8 @@ export class TileGame {
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('pointercancel', this._onPointerUp);
     window.removeEventListener('pointermove', this._onPointerMove);
+    window.removeEventListener('keydown', this._onKey);
+    window.removeEventListener('keyup', this._onKeyUp);
   }
 
   resize() {
@@ -901,6 +916,53 @@ export class TileGame {
   _pointer(e) {
     if (e.cancelable) e.preventDefault();
     this._press(e.clientX, e.clientY, e.timeStamp, 'p', e.pointerId);
+  }
+
+  /**
+   * ⌨ PC 키보드 (2026-12-06 건의 'pc 로 할 때 키보드가 안 돼요'): D·F·J·K (또는 1·2·3·4 / ←↓↑→ 가 아니라 줄 순서 그대로)
+   *   누른 줄에 칠 타일이 있으면 그 타일 자리를 누른 것처럼, 없으면 판정선 자리(빈 칸 = 터치와 같은 벌). 판정은 터치와 같음(누른 시각)
+   */
+  _key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.state !== 'playing' && this.state !== 'ready') return;
+    const lane = TILE_KEYS.findIndex((k) => k.includes(e.code));
+    if (lane < 0) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const r = this.canvas.getBoundingClientRect();
+    const sx = r.width ? r.width / this.W : 1;
+    const sy = r.height ? r.height / this.H : 1;
+    let y = this.judgeY - this.rowH * 0.5;
+    if (this.state === 'ready') {
+      const first = this.tiles[0];
+      if (first && first.lane === lane) y = this.judgeY - (first.row - this._rowAt(0)) * this.rowH - this.rowH * 0.5;
+    } else {
+      const t = this._time(performance.now());
+      const cur = this._rowAt(t);
+      let n = 0;
+      for (let i = this.head; i < this.tiles.length && n < 2; i++) {
+        const tl = this.tiles[i];
+        if (tl.hit || tl.miss || tl.coin) continue;
+        n++;
+        if (tl.lane === lane) {
+          y = this.judgeY - (tl.row - cur) * this.rowH - this.rowH * 0.5;
+          break;
+        }
+      }
+      // 🪙 코인 파티: 그 줄에서 가장 아래 보이는 코인 타일
+      const p = this.partyRange;
+      if (p && this._inParty(t)) {
+        for (let i = Math.max(this.head, p.a); i <= p.b; i++) {
+          const tl = this.tiles[i];
+          if (tl.lane !== lane || tl.hit || tl.miss) continue;
+          y = this.judgeY - (tl.row - cur) * this.rowH - this.rowH * 0.5;
+          break;
+        }
+      }
+    }
+    y = clamp(y, this.topNo + 1, this.H - 1);
+    this._press(r.left + (lane + 0.5) * this.laneW * sx, r.top + y * sy, e.timeStamp, 'k', e.code);
   }
 
   _press(cx, cy, ts, src, id) {
@@ -1663,6 +1725,18 @@ export class TileGame {
       g.fillStyle = '#ffffff';
       g.fillText('시작', 0, 0);
       g.restore();
+      // ⌨ PC (마우스 쓰는 기기)면 줄마다 키 글자
+      if (!this.auto && !this.reel && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches) {
+        g.save();
+        g.font = font(Math.min(26, laneW * 0.22));
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        for (let i = 0; i < 4; i++) {
+          g.fillStyle = i === f.lane ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.6)';
+          g.fillText('DFJK'[i], (i + 0.5) * laneW, this.H - Math.min(40, rowH * 0.3));
+        }
+        g.restore();
+      }
     }
     // 판정선 위 하얀 고리 + 선 따라 번쩍 (판정마다 크기가 다름)
     for (const r of this.fx.ring) {
