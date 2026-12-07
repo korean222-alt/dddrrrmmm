@@ -7,6 +7,7 @@ import {
   buildRolls, markGoldNotes, ROLL_HEART_HITS, ROLL_MAX_HEARTS, parseMelody, pianoHarmony, ALT_GAP,
 } from './charts.js';
 import { SongPlayer } from './audio.js';
+import { makeWarp, warpSong, warpLeft } from './slowmo.js';
 
 const COUNT_LABELS = ['1', '2', '3', '4!'];
 
@@ -266,7 +267,11 @@ export class Game {
     // 소리 시계가 멈춘 동안(_virt): 화면 시계로 곡 시각을 이어 감 → 게임이 '1' 에서 서 있지 않음 (소리만 잠깐 끊김)
     const v = this._virt;
     if (v) return v.at + ((perfMs ?? performance.now()) / 1000 - v.rt);
-    return this.audio.heardTime(perfMs) - this.startTime - this.offset;
+    const h = this.audio.heardTime(perfMs);
+    // 🐢 광고 이어하기 뒤 느리게 구간 (slowmo.js): 그 안에서만 곡 시각이 휨, 끝나면 곧은 시계(startTime 을 미리 옮겨 둠)
+    const w = this.warp;
+    if (w && h - w.h0 < w.left.real) return warpSong(w, h - w.h0);
+    return h - this.startTime - this.offset;
   }
 
   start() {
@@ -315,11 +320,37 @@ export class Game {
     const v = this._virt;
     const at = v.at + (rt - v.rt);
     this._virt = null;
+    this.warp = null;
     this.audio.resetClock();
     if (this.player) this.player.stop(0.01);
     this.startTime = this.audio.heardTime(rt * 1000) - this.offset - at;
     this.player = new SongPlayer(this.audio, this.level, this.startTime, { autoChart: this.auto });
     this.player.step = Math.max(0, Math.floor(this.tempo.barAt(Math.max(0, at)) * STEPS_PER_BAR) - 1);
+    this.player.start();
+    this._startWarp();
+  }
+
+  /**
+   * 🐢 광고 보고 이어하기 뒤 (2026-12-07 사용자 '2초 동안 느려졌다가 점점 빨라지면서 원래 속도로'):
+   *   지금 곡 시각부터 slowmo.js 대로 휨. 곡 시각 기준이라 콩 자리·판정·점수는 그대로, 진짜 시간만 늘어남.
+   *   소리는 새 SongPlayer 가 휜 시각에 예약 (이미 예약된 음은 원래 빠르기라 끊고 다시)
+   */
+  _startWarp() {
+    const r0 = this._slowR;
+    this._slowR = null;
+    this.warp = null;
+    if (r0 == null || this.state !== 'playing') return;
+    const s0 = this.songTime();
+    const w = makeWarp(s0, r0);
+    w.left = warpLeft(w);
+    if (w.left.real <= 0.02) return;
+    w.h0 = this.audio.heardTime();
+    this.startTime += w.left.real - w.left.song;
+    if (this.player) this.player.stop(0.01);
+    this.player = new SongPlayer(this.audio, this.level, this.startTime, { autoChart: this.auto });
+    this.player.warp = { w, h0: w.h0, offset: this.offset };
+    this.player.step = Math.max(0, Math.floor(this.tempo.barAt(Math.max(0, s0)) * STEPS_PER_BAR) - 1);
+    this.warp = w;
     this.player.start();
   }
 
@@ -349,6 +380,8 @@ export class Game {
       this._needAnchor = true;
     }
     if (this._needAnchor) this.reanchor();
+    // 🐢 광고 이어하기 뒤 느리게 (시계가 다시 붙어야 하면 _alignClock 뒤에)
+    if (!this._virt) this._startWarp();
     this._raf = requestAnimationFrame(this._loop);
   }
 
@@ -920,6 +953,7 @@ export class Game {
     this.continues++;
     this.lives = REVIVE_LIVES;
     this.graceUntil = this.diedAt + REVIVE_GRACE;
+    this._slowR = 0; // 🐢 3·2·1 뒤 2초 느리게 → 점점 원래 속도 (resume → _startWarp)
     this.r.onLife(this.lives, +REVIVE_LIVES, performance.now() / 1000);
     this.state = 'paused';
     return true;

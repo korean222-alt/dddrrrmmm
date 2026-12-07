@@ -4102,6 +4102,74 @@ function waltzMelody(midi, dur, long, L, dyn) {
 return { SONG_ARC, arcOf, arcLevel, orchestraBar, dynOf, waltzChord, waltzStep, waltzMelody };
 })();
 
+// ---- slowmo.js ----
+const __m_slowmo = (() => {
+// 🐢 광고 보고 이어하기 뒤 잠깐 느리게 (2026-12-07 사용자 '광고 보고 2초 동안 느려졌다가 점점 빨라지면서 원래 속도로')
+//   진짜 시간 r 초 동안 곡은 W(r) 초 흐름: 처음 HOLD 초는 RATE 배 → RAMP 초 동안 RATE → 1 로 곧게 올라감 → 그 뒤 원래대로.
+//   화면·판정은 곡 시각(W)으로, 소리는 곡 시각 t 의 음을 진짜 시각 Winv(t) 에 예약 (음 높이는 그대로, 음 사이만 벌어짐).
+//   곡 시각 기준이라 타일·콩 자리·판정 칸·점수·서버 검사(진짜 시간이 늘기만 함)는 그대로.
+
+const REVIVE_SLOW = { rate: 0.6, hold: 2, ramp: 3 };
+
+/** 느리게 구간: 곡 시각 s0 에서 시작, 진짜 시간 r0 초 지난 자리부터 (일시정지했다 다시 이어 갈 때 r0) */
+function makeWarp(s0, r0 = 0, o = REVIVE_SLOW) {
+  const k = Math.min(1, Math.max(0.1, o.rate));
+  const H = Math.max(0, o.hold);
+  const R = Math.max(0, o.ramp);
+  const w = { s0, r0, k, H, R, end: H + R, wEnd: k * H + (R * (1 + k)) / 2 };
+  w.w0 = warpW(w, r0);
+  return w;
+}
+
+/** 진짜 시간 r(느리게 시작부터) → 곡이 흐른 시간 */
+function warpW(w, r) {
+  const { k, H, R } = w;
+  if (r <= H) return k * r;
+  if (r <= H + R) {
+    const x = r - H;
+    return k * H + k * x + ((1 - k) * x * x) / (2 * R || 1);
+  }
+  return w.wEnd + (r - H - R);
+}
+
+/** 곡이 흐른 시간 u → 진짜 시간 */
+function warpInv(w, u) {
+  const { k, H, R } = w;
+  if (u <= k * H) return u / k;
+  if (u <= w.wEnd) {
+    const c = u - k * H;
+    const a = (1 - k) / (2 * R || 1);
+    if (a < 1e-9) return H + c / k;
+    return H + (-k + Math.sqrt(k * k + 4 * a * c)) / (2 * a);
+  }
+  return H + R + (u - w.wEnd);
+}
+
+/** 진짜 시간 r 의 빠르기 (1 = 원래) */
+function warpRate(w, r) {
+  if (r <= w.H) return w.k;
+  if (r <= w.H + w.R) return w.k + (1 - w.k) * ((r - w.H) / (w.R || 1));
+  return 1;
+}
+
+/** 느리게 시작한 뒤 진짜 시간 e(초, 이 구간 기준) → 곡 시각 */
+function warpSong(w, e) {
+  return w.s0 + warpW(w, w.r0 + e) - w.w0;
+}
+
+/** 곡 시각 t → 이 구간 시작부터 진짜 시간(초) */
+function warpReal(w, t) {
+  return warpInv(w, w.w0 + (t - w.s0)) - w.r0;
+}
+
+/** 이 구간이 끝나기까지 남은 진짜 시간 · 그때까지 곡이 흐르는 시간 */
+function warpLeft(w) {
+  return { real: w.end - w.r0, song: w.wEnd - w.w0 };
+}
+
+return { REVIVE_SLOW, makeWarp, warpW, warpInv, warpRate, warpSong, warpReal, warpLeft };
+})();
+
 // ---- audio.js ----
 const __m_audio = (() => {
 // 오디오 엔진: 드럼은 Web Audio 합성, 곡(멜로디·화음·베이스)은 진짜 악기 샘플로 연주합니다.
@@ -4114,6 +4182,7 @@ const __m_audio = (() => {
 
 const { STEPS_PER_BAR, COUNT_IN_BARS, OUTRO_BARS, tempoOf, parseMelody, chordAt, levelLanes, CHAR_LANES, KICK, SNARE, HAT, CRASH, TOM, pianoHarmony, pianoLeftHand } = __m_charts;
 const { arcOf, arcLevel, orchestraBar, dynOf, waltzStep, waltzMelody } = __m_orchestra;
+const { warpSong, warpReal, warpRate } = __m_slowmo;
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -5101,6 +5170,23 @@ class SongPlayer {
     const g = ctx.createGain();
     g.gain.value = info.gain ?? 1;
     src.connect(g).connect(this.bus);
+    const wp = this.warp;
+    if (wp) {
+      // 🐢 느리게 구간: 지금 곡 자리부터, 파일 빠르기를 구간대로 (녹음 곡은 소리도 그만큼 낮았다가 돌아옴)
+      const w = wp.w;
+      const e = now - wp.h0;
+      const pos = (warpSong(w, e) + wp.offset - this.tempo.barStart(COUNT_IN_BARS)) * rate + (info.offset || 0);
+      if (pos >= 0 && pos < this.track.duration) {
+        const p = src.playbackRate;
+        p.setValueAtTime(rate * warpRate(w, w.r0 + Math.max(0, e)), now);
+        const holdEnd = wp.h0 + (w.H - w.r0);
+        if (holdEnd > now) p.setValueAtTime(rate * w.k, holdEnd);
+        p.linearRampToValueAtTime(rate, Math.max(now + 0.01, wp.h0 + (w.end - w.r0)));
+        src.start(now, pos);
+        this.trackSrc = src;
+        return;
+      }
+    }
     if (t0 >= now) src.start(t0);
     else if ((now - t0) * rate < this.track.duration) src.start(now, (now - t0) * rate);
     else return;
@@ -5110,12 +5196,34 @@ class SongPlayer {
   tick() {
     const horizon = this.audio.ctx.currentTime + 0.2;
     while (this.step < this.totalSteps) {
-      const t = this.startTime + this.tempo.stepTime(this.step);
+      const t = this._at(this.step);
       if (t > horizon) break;
-      if (t >= this.audio.ctx.currentTime - 0.01) this.scheduleStep(this.step, t);
+      if (t >= this.audio.ctx.currentTime - 0.01) {
+        this._rate = this._rateAt(this.step);
+        this.scheduleStep(this.step, t);
+      }
       this.step++;
     }
     if (this.step >= this.totalSteps) clearInterval(this.timer);
+  }
+
+  /** 칸 i 를 낼 ctx 시각. 🐢 느리게 구간(game._startWarp 가 준 warp)이면 그 안의 진짜 시각 */
+  _at(i) {
+    const ts = this.tempo.stepTime(i);
+    const wp = this.warp;
+    if (wp) {
+      const j = ts - wp.offset;
+      if (j < wp.w.s0 + wp.w.left.song) return wp.h0 + warpReal(wp.w, j);
+    }
+    return this.startTime + ts;
+  }
+  /** 칸 i 의 빠르기 (느리게 구간이면 1 보다 작음 → 음 길이·칸 안 간격을 그만큼 늘림) */
+  _rateAt(i) {
+    const wp = this.warp;
+    if (!wp) return 1;
+    const j = this.tempo.stepTime(i) - wp.offset;
+    if (j >= wp.w.s0 + wp.w.left.song) return 1;
+    return Math.max(0.1, warpRate(wp.w, wp.w.r0 + Math.max(0, warpReal(wp.w, j))));
   }
 
   /**
@@ -5163,7 +5271,7 @@ class SongPlayer {
     const bar = Math.floor(i / STEPS_PER_BAR);
     const s = i % STEPS_PER_BAR;
     const song = this.level.song;
-    const sd = this.tempo.barLen(bar) / STEPS_PER_BAR;
+    const sd = this.tempo.barLen(bar) / STEPS_PER_BAR / (this._rate || 1);
     // 🎹 pianoOnly(시즌 2 피아노): 반주도 피아노만 (오케스트라·크래시 없이)
     const orch = a.orchestra && !this.level.pianoOnly;
     if (bar < COUNT_IN_BARS) {
@@ -14435,6 +14543,7 @@ const __m_tilegame = (() => {
 
 const { STEPS_PER_BAR, parseChord } = __m_charts;
 const { arcOf, arcLevel, orchestraBar, dynOf, waltzStep, waltzMelody } = __m_orchestra;
+const { makeWarp, warpSong, warpReal, warpRate, warpLeft } = __m_slowmo;
 const { tileLap, tileCourse, buildCourse, lapStars, MAX_LAPS, TILE_HEARTS, TILE_ROWS, tilePoints, HOLD_PTS, tileLevel, PPLUS_SEC } = __m_tiles;
 
 const FONT = "Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif";
@@ -14927,25 +15036,38 @@ class TileGame {
     if (!this.bus || !a.ctx || this.aud0 == null) return;
     const now = a.ctx.currentTime;
     const ev = this.music;
-    while (this.mi < ev.length && this.aud0 + ev[this.mi].t < now + LOOKAHEAD) {
+    while (this.mi < ev.length && this._evAt(ev[this.mi].t) < now + LOOKAHEAD) {
       const e = ev[this.mi++];
-      const at = this.aud0 + e.t;
+      const at = this._evAt(e.t);
       if (at < now - 0.03) continue;
       try {
         const tt = Math.max(at, now);
+        // 🐢 느리게 구간이면 음 길이도 그만큼 길게 (음 사이가 벌어지니)
+        const d = e.d && this.warp ? e.d / this._evRate(e.t) : e.d;
         if (e.sfx) a.sfxFile(e.sfx, 0.55);
         else if (e.orch) {
-          if (a.orchestra) a.orchNote(e.orch, tt, e.m, e.d, e.v, this.bus, e.at, e.rel);
+          if (a.orchestra) a.orchNote(e.orch, tt, e.m, d, e.v, this.bus, e.at, e.rel);
         } else if (e.kick) a.kick(tt, e.v, this.bus);
         else if (e.snare) a.snare(tt, e.v, this.bus);
         else if (e.crash) a.crash(tt, this.bus, e.v);
         else if (e.hat) a.hat(tt, e.v, !!e.open, this.bus);
         else if (e.glock) a.glock(tt, e.glock, this.bus, e.v);
         else if (e.sleigh) a.sleigh(tt, e.v, this.bus);
-        else if (e.bass) a.pianoOr('bass', tt, e.m, e.d, this.bus, e.v);
-        else a.pianoOr('lead', tt, e.m, e.d, this.bus, e.v);
+        else if (e.bass) a.pianoOr('bass', tt, e.m, d, this.bus, e.v);
+        else a.pianoOr('lead', tt, e.m, d, this.bus, e.v);
       } catch {}
     }
+  }
+  /** 곡 시각 t 의 음을 낼 ctx 시각 (🐢 느리게 구간이면 그 구간 안의 진짜 시각) */
+  _evAt(t) {
+    const w = this.warp;
+    if (w && w.A != null && t < w.s0 + w.left.song) return w.A + warpReal(w, t);
+    return this.aud0 + t;
+  }
+  _evRate(t) {
+    const w = this.warp;
+    if (!w || t >= w.s0 + w.left.song) return 1;
+    return Math.max(0.1, warpRate(w, w.r0 + Math.max(0, warpReal(w, t))));
   }
 
   // ---------- 시작·멈춤 ----------
@@ -14991,6 +15113,7 @@ class TileGame {
       this.perf0 = pn + (lead - from) * 1000;
       this.drift = 0;
       this.floorT = from;
+      this._startWarp(from);
       return;
     }
     const a = this.audio;
@@ -15007,9 +15130,31 @@ class TileGame {
     this._resyncAt = pn;
     this._lastCtx = ctx.currentTime;
     this._lastCtxAt = pn;
+    this._startWarp(from);
     this._newBus();
     this._musicFrom(from);
     this._schedule();
+  }
+
+  /**
+   * 🐢 광고 보고 이어하기 뒤: 2초 느리게 → 점점 원래 속도 (slowmo.js). 일시정지했다 이어 하면 남은 만큼 이어서.
+   *   perf0·aud0 는 느리게 구간이 끝난 뒤의 곧은 시계로 옮겨 두고(그만큼 진짜 시간이 늘어남), 구간 안에서만 _time·_evAt 이 휨.
+   *   🎵 노래 파일 판은 파일을 늘일 수 없어서 안 함
+   */
+  _startWarp(from) {
+    const r0 = this._warpR;
+    this._warpR = null;
+    this.warp = null;
+    if (r0 == null || this.songAudio) return;
+    const w = makeWarp(from, r0);
+    w.left = warpLeft(w);
+    if (w.left.real <= 0.02) return;
+    const D = w.left.real - w.left.song;
+    w.P = this.perf0 + from * 1000;
+    w.A = this.aud0 == null ? null : this.aud0 + from;
+    this.perf0 += D * 1000;
+    if (this.aud0 != null) this.aud0 += D;
+    this.warp = w;
   }
 
   _loop() {
@@ -15024,7 +15169,13 @@ class TileGame {
 
   pause() {
     if (this.state !== 'playing' && this.state !== 'count') return false;
-    if (this.state === 'playing') this.pausedT = this._time(performance.now());
+    if (this.state === 'playing') {
+      const pn = performance.now();
+      this.pausedT = this._time(pn);
+      // 🐢 느리게 구간 도중이면 이어 할 때 남은 만큼 이어서
+      const w = this.warp;
+      if (w && pn - w.P < w.left.real * 1000) this._warpR = w.r0 + Math.max(0, (pn - w.P) / 1000);
+    }
     cancelAnimationFrame(this.raf);
     this.state = 'paused';
     this._hush(0.06);
@@ -15053,6 +15204,7 @@ class TileGame {
     this._curPrev = null;
     this.lastHurt = this.diedAt;
     this.hurtFx = { at: this.diedAt, heal: true, heart: 0 };
+    this._warpR = 0; // 🐢 3·2·1 뒤 2초 느리게 → 점점 원래 속도
     this.state = 'paused';
     this.resume();
     return true;
@@ -15255,7 +15407,13 @@ class TileGame {
 
   /** 곡 시각 (performance.now 기준 + 소리 시계로 조금씩 당긴 값) */
   _time(pn) {
-    return this.perf0 == null ? 0 : (pn - this.perf0) / 1000 + this.drift;
+    if (this.perf0 == null) return 0;
+    const w = this.warp;
+    if (w) {
+      const e = (pn - w.P) / 1000;
+      if (e < w.left.real) return warpSong(w, e);
+    }
+    return (pn - this.perf0) / 1000 + this.drift;
   }
   /** 곡 시각 → 지금 줄 위치 */
   _rowAt(t) {
@@ -15266,6 +15424,16 @@ class TileGame {
     const a = this.audio;
     const ctx = a.ctx;
     if (!ctx || this.aud0 == null || ctx.state !== 'running') return;
+    // 🐢 느리게 구간 동안은 안 당김 (끝나면 곧은 시계로 이어짐)
+    if (this.warp) {
+      if (pn - this.warp.P < this.warp.left.real * 1000 + 50) {
+        this._syncAt = pn;
+        return;
+      }
+      this.warp = null;
+      this._lastCtx = ctx.currentTime;
+      this._lastCtxAt = pn;
+    }
     if (ctx.currentTime !== this._lastCtx) {
       this._lastCtx = ctx.currentTime;
       this._lastCtxAt = pn;
@@ -21919,6 +22087,7 @@ const __m_game = (() => {
 
 const { STEPS_PER_BAR, tempoOf, ROUND_BARS, roundInfo, diamondsFor, buildNotes, JUDGE, pointsFor, accuracy, gradeFor, starsFor, COUNT_IN_BARS, OUTRO_BARS, maxScore, levelLanes, INSTRUMENTS, KICK, SNARE, HAT, CRASH, buildRolls, markGoldNotes, ROLL_HEART_HITS, ROLL_MAX_HEARTS, parseMelody, pianoHarmony, ALT_GAP } = __m_charts;
 const { SongPlayer } = __m_audio;
+const { makeWarp, warpSong, warpLeft } = __m_slowmo;
 
 const COUNT_LABELS = ['1', '2', '3', '4!'];
 
@@ -22178,7 +22347,11 @@ class Game {
     // 소리 시계가 멈춘 동안(_virt): 화면 시계로 곡 시각을 이어 감 → 게임이 '1' 에서 서 있지 않음 (소리만 잠깐 끊김)
     const v = this._virt;
     if (v) return v.at + ((perfMs ?? performance.now()) / 1000 - v.rt);
-    return this.audio.heardTime(perfMs) - this.startTime - this.offset;
+    const h = this.audio.heardTime(perfMs);
+    // 🐢 광고 이어하기 뒤 느리게 구간 (slowmo.js): 그 안에서만 곡 시각이 휨, 끝나면 곧은 시계(startTime 을 미리 옮겨 둠)
+    const w = this.warp;
+    if (w && h - w.h0 < w.left.real) return warpSong(w, h - w.h0);
+    return h - this.startTime - this.offset;
   }
 
   start() {
@@ -22227,11 +22400,37 @@ class Game {
     const v = this._virt;
     const at = v.at + (rt - v.rt);
     this._virt = null;
+    this.warp = null;
     this.audio.resetClock();
     if (this.player) this.player.stop(0.01);
     this.startTime = this.audio.heardTime(rt * 1000) - this.offset - at;
     this.player = new SongPlayer(this.audio, this.level, this.startTime, { autoChart: this.auto });
     this.player.step = Math.max(0, Math.floor(this.tempo.barAt(Math.max(0, at)) * STEPS_PER_BAR) - 1);
+    this.player.start();
+    this._startWarp();
+  }
+
+  /**
+   * 🐢 광고 보고 이어하기 뒤 (2026-12-07 사용자 '2초 동안 느려졌다가 점점 빨라지면서 원래 속도로'):
+   *   지금 곡 시각부터 slowmo.js 대로 휨. 곡 시각 기준이라 콩 자리·판정·점수는 그대로, 진짜 시간만 늘어남.
+   *   소리는 새 SongPlayer 가 휜 시각에 예약 (이미 예약된 음은 원래 빠르기라 끊고 다시)
+   */
+  _startWarp() {
+    const r0 = this._slowR;
+    this._slowR = null;
+    this.warp = null;
+    if (r0 == null || this.state !== 'playing') return;
+    const s0 = this.songTime();
+    const w = makeWarp(s0, r0);
+    w.left = warpLeft(w);
+    if (w.left.real <= 0.02) return;
+    w.h0 = this.audio.heardTime();
+    this.startTime += w.left.real - w.left.song;
+    if (this.player) this.player.stop(0.01);
+    this.player = new SongPlayer(this.audio, this.level, this.startTime, { autoChart: this.auto });
+    this.player.warp = { w, h0: w.h0, offset: this.offset };
+    this.player.step = Math.max(0, Math.floor(this.tempo.barAt(Math.max(0, s0)) * STEPS_PER_BAR) - 1);
+    this.warp = w;
     this.player.start();
   }
 
@@ -22261,6 +22460,8 @@ class Game {
       this._needAnchor = true;
     }
     if (this._needAnchor) this.reanchor();
+    // 🐢 광고 이어하기 뒤 느리게 (시계가 다시 붙어야 하면 _alignClock 뒤에)
+    if (!this._virt) this._startWarp();
     this._raf = requestAnimationFrame(this._loop);
   }
 
@@ -22832,6 +23033,7 @@ class Game {
     this.continues++;
     this.lives = REVIVE_LIVES;
     this.graceUntil = this.diedAt + REVIVE_GRACE;
+    this._slowR = 0; // 🐢 3·2·1 뒤 2초 느리게 → 점점 원래 속도 (resume → _startWarp)
     this.r.onLife(this.lives, +REVIVE_LIVES, performance.now() / 1000);
     this.state = 'paused';
     return true;
@@ -24252,13 +24454,13 @@ const __m_news = (() => {
 
 const NEWS = [
   {
-    id: '2026-12-07a',
+    id: '2026-12-07b',
     date: '12월 7일',
-    title: '🌙 신곡 「월광 3악장」 드럼·타일!',
+    title: '🌙 신곡 「월광 3악장」 · 이어하기 느리게',
     items: [
       '🥁 드럼 <b>🌙 신곡</b>(지옥)과 🎹 피아노 타일(지옥+)에 베토벤 <b>「월광 소나타 3악장」</b>이 같이 나왔어요',
-      '밑에서 위로 치솟는 <b>펼침화음</b> → 쾅쾅 화음 — 타일은 원곡 빠르기 그대로 <b>피아노 독주</b>',
-      '타일은 <b>✨ PERFECT+</b> · 시즌 2 랭킹에 바로 들어가요',
+      '밑에서 위로 치솟는 <b>펼침화음</b> → 쾅쾅 화음 — 타일은 원곡 빠르기 그대로 <b>피아노 독주</b> · ✨ PERFECT+',
+      '🐢 광고 보고 <b>이어하기</b> 하면 <b>2초 동안 느리게</b> → 점점 빨라져 원래 빠르기로 (드럼·타일 둘 다)',
     ],
   },
   {

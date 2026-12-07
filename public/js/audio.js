@@ -8,6 +8,7 @@
 
 import { STEPS_PER_BAR, COUNT_IN_BARS, OUTRO_BARS, tempoOf, parseMelody, chordAt, levelLanes, CHAR_LANES, KICK, SNARE, HAT, CRASH, TOM, pianoHarmony, pianoLeftHand } from './charts.js';
 import { arcOf, arcLevel, orchestraBar, dynOf, waltzStep, waltzMelody } from './orchestra.js';
+import { warpSong, warpReal, warpRate } from './slowmo.js';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -995,6 +996,23 @@ export class SongPlayer {
     const g = ctx.createGain();
     g.gain.value = info.gain ?? 1;
     src.connect(g).connect(this.bus);
+    const wp = this.warp;
+    if (wp) {
+      // 🐢 느리게 구간: 지금 곡 자리부터, 파일 빠르기를 구간대로 (녹음 곡은 소리도 그만큼 낮았다가 돌아옴)
+      const w = wp.w;
+      const e = now - wp.h0;
+      const pos = (warpSong(w, e) + wp.offset - this.tempo.barStart(COUNT_IN_BARS)) * rate + (info.offset || 0);
+      if (pos >= 0 && pos < this.track.duration) {
+        const p = src.playbackRate;
+        p.setValueAtTime(rate * warpRate(w, w.r0 + Math.max(0, e)), now);
+        const holdEnd = wp.h0 + (w.H - w.r0);
+        if (holdEnd > now) p.setValueAtTime(rate * w.k, holdEnd);
+        p.linearRampToValueAtTime(rate, Math.max(now + 0.01, wp.h0 + (w.end - w.r0)));
+        src.start(now, pos);
+        this.trackSrc = src;
+        return;
+      }
+    }
     if (t0 >= now) src.start(t0);
     else if ((now - t0) * rate < this.track.duration) src.start(now, (now - t0) * rate);
     else return;
@@ -1004,12 +1022,34 @@ export class SongPlayer {
   tick() {
     const horizon = this.audio.ctx.currentTime + 0.2;
     while (this.step < this.totalSteps) {
-      const t = this.startTime + this.tempo.stepTime(this.step);
+      const t = this._at(this.step);
       if (t > horizon) break;
-      if (t >= this.audio.ctx.currentTime - 0.01) this.scheduleStep(this.step, t);
+      if (t >= this.audio.ctx.currentTime - 0.01) {
+        this._rate = this._rateAt(this.step);
+        this.scheduleStep(this.step, t);
+      }
       this.step++;
     }
     if (this.step >= this.totalSteps) clearInterval(this.timer);
+  }
+
+  /** 칸 i 를 낼 ctx 시각. 🐢 느리게 구간(game._startWarp 가 준 warp)이면 그 안의 진짜 시각 */
+  _at(i) {
+    const ts = this.tempo.stepTime(i);
+    const wp = this.warp;
+    if (wp) {
+      const j = ts - wp.offset;
+      if (j < wp.w.s0 + wp.w.left.song) return wp.h0 + warpReal(wp.w, j);
+    }
+    return this.startTime + ts;
+  }
+  /** 칸 i 의 빠르기 (느리게 구간이면 1 보다 작음 → 음 길이·칸 안 간격을 그만큼 늘림) */
+  _rateAt(i) {
+    const wp = this.warp;
+    if (!wp) return 1;
+    const j = this.tempo.stepTime(i) - wp.offset;
+    if (j >= wp.w.s0 + wp.w.left.song) return 1;
+    return Math.max(0.1, warpRate(wp.w, wp.w.r0 + Math.max(0, warpReal(wp.w, j))));
   }
 
   /**
@@ -1057,7 +1097,7 @@ export class SongPlayer {
     const bar = Math.floor(i / STEPS_PER_BAR);
     const s = i % STEPS_PER_BAR;
     const song = this.level.song;
-    const sd = this.tempo.barLen(bar) / STEPS_PER_BAR;
+    const sd = this.tempo.barLen(bar) / STEPS_PER_BAR / (this._rate || 1);
     // 🎹 pianoOnly(시즌 2 피아노): 반주도 피아노만 (오케스트라·크래시 없이)
     const orch = a.orchestra && !this.level.pianoOnly;
     if (bar < COUNT_IN_BARS) {
