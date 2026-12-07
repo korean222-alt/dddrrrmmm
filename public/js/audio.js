@@ -951,6 +951,12 @@ export class SongPlayer {
     } catch {
       this.hiNotes = [];
     }
+    // 🌙 가운데 줄 (월광: 오른손 화음 가운데 음·왼손 위 음) — 여러 줄
+    try {
+      this.innerNotes = Array.isArray(level.song.inner) ? level.song.inner.flatMap((v) => parseMelody(v)) : [];
+    } catch {
+      this.innerNotes = [];
+    }
     this.melodyBars = (level.song.melody || []).length;
     const lanes = levelLanes(level);
     this.mineCrash = lanes.includes(CRASH); // 크래시를 내가 치면 반주 크래시는 쉼
@@ -1142,6 +1148,7 @@ export class SongPlayer {
           else a.bass(t, n.midi, d, this.bus);
         }
     if (this.hiNotes && this.hiNotes.length) for (const n of this.hiNotes) if (n.bar === mb && n.step === s) a.stringNote(t, n.midi, Math.max(0.15, n.len * sd * 0.95), this.bus, 0.55 * dyn);
+    if (this.innerNotes.length && a.piano) for (const n of this.innerNotes) if (n.bar === mb && n.step === s) a.pianoNote(t, n.midi, Math.max(0.2, n.len * sd * 1.05), 0.5 * dyn, this.bus);
     // 🎹 두 손 피아노 왼손: 베이스 + 펼친 화음 (pianoLH 곡)
     if (song.pianoLH) {
       const lh = pianoLeftHand(song, mb, s);

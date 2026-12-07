@@ -1810,7 +1810,7 @@ function renderRankTabs() {
       ? tab('hall-stage', BOARD_LABEL.stage) + tab('hall-endless', BOARD_LABEL.endless)
       : mode === 'endless'
         ? tab(ENDLESS_ID, '♾️ 그리그') + MAIN_LEVELS.filter((l) => !closedLocked(levelEndlessId(l.id))).map((l) => tab(levelEndlessId(l.id), `${l.id}단계 ∞`)).join('')
-        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : l.extra ? '🔔 신곡' : `${l.id}단계`)).join('');
+        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : l.extra ? `${l.tag || '🔔'} 신곡` : `${l.id}단계`)).join('');
   const sel = $('#rank-tabs [aria-selected="true"]');
   if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
@@ -2041,7 +2041,7 @@ async function syncServerBests({ force = false } = {}) {
     if (r && r.bests && Object.keys(r.bests).length) save('bests', mergeBests(loadBests(), r.bests));
     if (r && r.tiles && Object.keys(r.tiles).length) {
       const tb = load('tileBest', {}) || {};
-      const srv = load('tileSrvBest2', {}) || {};
+      const srv = tileSrv();
       for (const [id, t] of Object.entries(r.tiles)) {
         const o = tb[id];
         tb[id] = o
@@ -2051,6 +2051,15 @@ async function syncServerBests({ force = false } = {}) {
       }
       save('tileBest', tb);
       save('tileSrvBest2', srv);
+    }
+    // 지난 시즌 기록은 '내 최고'(단계 잠금·별)만 — 서버 최고(tileSrvBest2)엔 안 넣음
+    if (r && r.tilesOld) {
+      const tb = load('tileBest', {}) || {};
+      for (const [id, t] of Object.entries(r.tilesOld)) {
+        const o = tb[id];
+        tb[id] = o ? { ...o, tiles: Math.max(o.tiles || 0, t.tiles || 0), laps: Math.max(o.laps || 0, t.laps || 0), stars: Math.max(o.stars || 0, t.stars || 0), gems: Math.max(o.gems || 0, t.gems || 0) } : t;
+      }
+      save('tileBest', tb);
     }
     save('bestSync', key);
     renderLevels();
@@ -7236,7 +7245,30 @@ const tileTierLocked = (song, best) => !!song && !tileTierOpen(song.diff, best);
 const tileTierMsg = (d) => `${TILE_DIFF[d - 1]} 한 곡 깨면 열려요`;
 const tp = { song: TILE_SONGS[0].id, game: null, runToken: null, last: null, heavyOk: {} };
 
+/**
+ * 📶 서버에 올라간 내 타일 최고 기록 (곡마다) — 이걸 못 넘은 판은 바로 안 보냄
+ *   시즌이 바뀌면 서버도 곡별 기록을 새로 시작하니 비움 (2026-12-07, 안 비우면 시즌 3 기록이 늦게·낮게 올라감)
+ */
+function tileSrv() {
+  const n = seasonAt().n;
+  const sn = load('tileSrvSn', null);
+  if (sn !== n) {
+    // 처음(표시 없음)이고 아직 시즌 2 면 지금 값이 이 시즌 것 → 그대로
+    if (sn != null || n >= 3) save('tileSrvBest2', {});
+    save('tileSrvSn', n);
+  }
+  return load('tileSrvBest2', {}) || {};
+}
+/** 🏆 화면 글자 속 시즌 번호 (2026-12-07: 12-17 에 시즌 3 으로 넘어가도 「시즌 2」가 남지 않게) */
+function seasonNums() {
+  const n = seasonAt().n;
+  $$('.sn-n').forEach((el) => (el.textContent = n));
+  $$('.sn-next').forEach((el) => (el.textContent = n + 1));
+  const gm = $('#gift-msg');
+  if (gm) gm.placeholder = `예) 다들 고마워요! 시즌 ${n}에서 만나요`;
+}
 function refreshHome2() {
+  seasonNums();
   if (!s2On()) return;
   $$('.coin-num2').forEach((el) => (el.textContent = fmt(getCoins())));
   $$('.gem-num').forEach((el) => (el.textContent = fmt(gemTotal())));
@@ -7244,7 +7276,7 @@ function refreshHome2() {
   if (gd) $('#gear-dot2').hidden = $('#gear-dot3').hidden = gd.hidden;
   refreshMeChip();
   const sn = seasonAt();
-  $('#s2-start-sub').textContent = sn.n >= 2 && sn.end ? seasonLeftText().replace(/^🏆 /, '🎹 ') : '🎹 시즌 2 랭킹 진행 중';
+  $('#s2-start-sub').textContent = sn.n >= 2 && sn.end ? seasonLeftText().replace(/^🏆 /, '🎹 ') : `🎹 시즌 ${sn.n} 랭킹 진행 중`;
   // 📅 출석·퀘스트·오늘의 노래·다 같이 퀘스트는 아래 탭 「이벤트」 화면 (2026-11-27 첫 화면 깔끔하게)
   const a = attView();
   const qv = questView();
@@ -7371,6 +7403,7 @@ const TILE_INFO = {
   102: '웨일스 지방의 새해 노래 멜로디에 1862년 영어 가사가 붙은 캐럴이에요. 「팔라라라라」 후렴은 원래 하프 소리를 흉내 낸 거래요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   103: '영국 서쪽 지방에서 크리스마스에 집집마다 돌며 부르던 민요예요. 노래 중간에 「무화과 푸딩 가져와요!」 라고 조르는 가사가 있어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   104: '쇼팽이 1834년에 쓴 피아노곡이에요. 오른손이 쉴 새 없이 16분음표로 몰아치는 동안 왼손은 셋잇단으로 흘러 두 손 박자가 서로 엇갈려요. 쇼팽은 이 곡을 마음에 들어 하지 않아 생전엔 내지 않았고, 세상을 떠난 뒤에 나왔어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
+  26: '베토벤이 1801년에 쓴 피아노 소나타 14번 〈월광〉의 마지막 3악장이에요. 조용한 1악장과 달리 밑에서 위로 치솟는 펼침화음과 두 번의 큰 화음으로 몰아쳐요. 〈월광〉이라는 이름은 베토벤이 아니라 그가 죽은 뒤 한 평론가가 1악장을 듣고 달빛 비친 호수 같다고 해서 붙었어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   101: '비발디가 1725년에 낸 바이올린 협주곡 「사계」 중 봄 1악장이에요. 악보에 봄을 노래하는 시를 적어 두었고, 중간에 바이올린이 새소리를 흉내 내요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
 };
 /** 🌸 신곡 (newUntil 날짜까지, 한국 시간): 오늘의 노래 자리에 먼저 · 곡 줄에 신곡 딱지 */
@@ -7420,7 +7453,7 @@ function renderTiles() {
   const hst = bestStars(hb);
   $('#tl-hero').innerHTML = `<button class="tl-hero-card" data-tplay="${hot.id}" style="--h:${TILE_HUES[hi % TILE_HUES.length]}">
       <span class="tl-hero-fall"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? `${hot.tag || '🌸'} 신곡 · ✨ PERFECT+` : '오늘의 노래 · 시즌 2 랭킹 중'}</span>
+      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? `${hot.tag || '🌸'} 신곡 · ✨ PERFECT+` : `오늘의 노래 · 시즌 ${seasonAt().n} 랭킹 중`}</span>
       <b class="tl-hero-name">${escapeHtml(hs.level.name)}</b>
       <small class="tl-hero-sub">${escapeHtml(hs.level.composer)} ${diffBadge(hot.diff, true)}${hb ? ` · 내 최고 ${fmt(hb.tiles)}` : ''}</small>
       <span class="tl-hero-stars">${tileStarsHtml(hst.stars, hst.gems)}</span>
@@ -7866,13 +7899,13 @@ async function tileEnd(r) {
   if (r.tiles <= 0) return;
   if (!tp.runToken) {
     // 판 시작 때 서버 연결이 안 돼 판 토큰이 없음 → 이 판은 랭킹에 못 올림 (조용히 넘기면 '내 최고'와 랭킹이 달라 보임)
-    const known = (load('tileSrvBest2', {}) || {})[r.songId];
+    const known = (tileSrv())[r.songId];
     if (known == null || r.tiles > known) say('📶 판 시작 때 서버 연결이 안 돼서 이번 판은 랭킹에 못 올렸어요');
     return;
   }
   // 📉 서버에 올라간 내 최고 기록을 못 넘은 판은 바로 안 보냄 (Worker 요청 아끼기, 2026-11-27 무료 한도 점검)
   //   토큰은 다음 판에 그대로 쓰고, 코인은 5분 또는 5판마다 한 번 몰아서 보냄 (코인이 너무 오래 폰에만 있지 않게)
-  const srv = load('tileSrvBest2', {}) || {};
+  const srv = tileSrv();
   const known = srv[r.songId];
   const k = tp.keep && tp.keep.tok === tp.runToken ? tp.keep : null;
   if (known != null && r.tiles <= known && k) {
@@ -7896,7 +7929,7 @@ async function tileEnd(r) {
     }
     refreshCoins();
     if (out.preview) say('👀 미리보기 · 시즌 2 가 열리면 랭킹에 올라가요');
-    else if (out.improved && out.rank) say(`🏆 시즌 2 랭킹 <b>${out.rank}위</b>!`);
+    else if (out.improved && out.rank) say(`🏆 시즌 ${seasonAt().n} 랭킹 <b>${out.rank}위</b>!`);
     else if (out.improved) say(out.over ? '🏆 랭킹에 올라갔어요 · 200위 밖' : '🏆 랭킹에 올라갔어요!');
     else say(`내 최고 기록 ${fmt(out.best)}점 그대로예요`);
     retryTilePend();
@@ -7943,7 +7976,7 @@ async function retryTilePend() {
         const out = await state.api.submitScore(p.body);
         delete m[id];
         if (out && Number.isFinite(out.best) && !out.preview) {
-          const srv = load('tileSrvBest2', {}) || {};
+          const srv = tileSrv();
           srv[id] = out.best;
           save('tileSrvBest2', srv);
         }
@@ -8729,7 +8762,7 @@ function renderProf() {
   const it = cleanIntro(c.intro);
   const rank = c.rank ? (String(c.rank).endsWith('+') ? `${c.rank.replace('+', '')}등 밖` : `${c.rank}등`) : '-';
   $('#prof-body').innerHTML = `<div class="prof-top"><span class="prof-av">${avatarHtml(c.av, c.username, 'av-lg')}</span><h2>${escapeHtml(c.username)}</h2>${it ? `<p class="me-intro-line">${introHtml(it)}</p>` : '<p class="prof-none">아직 소개가 없어요</p>'}</div>
-    <div class="me-stats prof-stats"><div><small>시즌 2 순위</small><b>${rank}</b></div><div><small>타일 총합</small><b>${fmt(c.score || 0)}</b></div><div><small>친 곡</small><b>${c.n || 0}곡</b></div></div>
+    <div class="me-stats prof-stats"><div><small>시즌 ${seasonAt().n} 순위</small><b>${rank}</b></div><div><small>타일 총합</small><b>${fmt(c.score || 0)}</b></div><div><small>친 곡</small><b>${c.n || 0}곡</b></div></div>
     ${c.me
       ? ''
       : c.friend
@@ -8883,7 +8916,7 @@ async function renderFriends(force) {
       rq.map((c, i) => `<div class="sr-row fr-row fr-req"><span class="r">📨</span>${avatarHtml(c.av, c.username, 'av-sm')}<span class="n" data-freq="${i}">${escapeHtml(c.username)}</span><span class="s fr-req-btns"><button class="btn btn-primary" data-frok="${i}">수락</button><button class="btn btn-ghost" data-frno="${i}">거절</button></span></div>`).join('')
     : '';
   if (!others.length) {
-    box.innerHTML = '<p class="sr-empty">아직 친구가 없어요<br><small>위에서 닉네임으로 찾거나, 랭킹에서 프로필을 누르고 「친구 요청」</small></p><button class="btn btn-ghost" data-action="s2-rank">🏆 시즌 2 랭킹 보기</button>';
+    box.innerHTML = '<p class="sr-empty">아직 친구가 없어요<br><small>위에서 닉네임으로 찾거나, 랭킹에서 프로필을 누르고 「친구 요청」</small></p><button class="btn btn-ghost" data-action="s2-rank">🏆 시즌 ' + seasonAt().n + ' 랭킹 보기</button>';
     return;
   }
   box.innerHTML = fr.list
@@ -9254,7 +9287,7 @@ const ACTIONS = {
     renderLevels();
     show('screen-levels');
   },
-  's2-s3': () => toast('🔒 시즌 3은 아직 비밀이에요 · 곧 공개할게요!', 2600),
+  's2-s3': () => toast(`🔒 시즌 ${seasonAt().n + 1}${[2, 4, 5, 9].includes((seasonAt().n + 1) % 10) ? '는' : '은'} 아직 비밀이에요 · 곧 공개할게요!`, 2600),
   's2-quests': () => openS2Q(),
   's2-more': () => openModal('modal-more'),
   'close-more': () => closeModal('modal-more'),

@@ -316,6 +316,13 @@ export class TileGame {
             if (t < -0.05) continue;
             ev.push({ t, m: nt.midi, d: Math.max(0.45, (T(a0 + nt.at + nt.len) - t) * 1.05), v: 0.46 + 0.04 * L });
           }
+          // 🌙 가운데 줄 (월광 화음 가운데 음·왼손 위 음): 멜로디보다 작게
+          for (const nt of lap.inner || []) {
+            if (nt.bar !== b) continue;
+            const t = T(a0 + nt.at);
+            if (t < -0.05) continue;
+            ev.push({ t, m: nt.midi, d: Math.max(0.3, (T(a0 + nt.at + nt.len) - t) * 1.05), v: 0.36 + 0.04 * L });
+          }
           continue;
         }
         // 🎻 왈츠 반주 곡(🎄 위 위시 유, 2026-12-03): 3/4 마디마다 쿵-짝-짝 + 오케스트라

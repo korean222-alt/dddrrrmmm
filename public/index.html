@@ -164,7 +164,7 @@
           <p class="me-sub" id="me-sub"></p>
           <p class="me-intro-line" id="me-intro-line" hidden></p>
           <div class="me-stats">
-            <div><small>시즌 2 순위</small><b id="me-rank">-</b></div>
+            <div><small>시즌 <span class="sn-n">2</span> 순위</small><b id="me-rank">-</b></div>
             <div><small>타일 총합</small><b id="me-score">-</b></div>
             <div><small>🪙 코인</small><b class="coin-num2">0</b></div>
             <div><small>💎 다이아</small><b class="gem-num">0</b></div>
@@ -180,7 +180,7 @@
         <div class="me-body" data-p="profile">
           <p class="me-soon">🎨 내 캐릭터 꾸미기는 곧 열려요!</p>
           <button class="btn btn-ghost" data-action="me-avatar">🙂 프로필 이미지 바꾸기</button>
-          <button class="btn btn-ghost" data-action="s2-rank">🏆 시즌 2 랭킹 보기</button>
+          <button class="btn btn-ghost" data-action="s2-rank">🏆 시즌 <span class="sn-n">2</span> 랭킹 보기</button>
           <button class="btn btn-ghost" data-action="settings"><span data-icon="gear"></span> 설정</button>
         </div>
         <!-- 📝 소개 탭 (2026-11-27 사용자 '소개 탭까지') -->
@@ -192,14 +192,14 @@
           <div class="me-f"><span>좋아하는 곡</span><div class="me-chips me-songs" id="mi-song"></div></div>
           <div class="me-f"><span>🖼 프로필 배경 <small>상점 무대를 사면 그림 배경도</small></span><div class="me-bgs" id="mi-bg"></div></div>
           <button class="btn btn-primary" data-action="me-intro-save" id="mi-save">저장</button>
-          <p class="me-soon">시즌 2 랭킹 1·2·3등이 되면 시상대에 한 줄 소개가 떠요 · 랭킹에서 내 프로필을 누른 사람에게도 보여요</p>
+          <p class="me-soon">시즌 <span class="sn-n">2</span> 랭킹 1·2·3등이 되면 시상대에 한 줄 소개가 떠요 · 랭킹에서 내 프로필을 누른 사람에게도 보여요</p>
         </div>
         <!-- 👥 친구 탭 (2026-11-28) -->
         <div class="me-body" data-p="friends" hidden>
           <form class="fr-search" onsubmit="return false"><input id="fr-q" maxlength="20" placeholder="🔎 닉네임으로 친구 찾기" autocomplete="off" enterkeyhint="search" /><button class="btn btn-primary" data-action="fr-search">찾기</button></form>
           <div class="sr-list" id="fr-found"></div>
           <div class="sr-list" id="fr-reqs"></div>
-          <p class="fr-head">👥 친구 순위 <small>시즌 2 타일 총합 · <span id="fr-count">0/30</span></small></p>
+          <p class="fr-head">👥 친구 순위 <small>시즌 <span class="sn-n">2</span> 타일 총합 · <span id="fr-count">0/30</span></small></p>
           <div class="sr-list" id="fr-list"></div>
           <p class="me-soon">친구 요청을 상대가 수락하면 친구가 돼요 · 랭킹·유저 맵·채팅에서 프로필을 눌러도 돼요</p>
         </div>
@@ -304,7 +304,7 @@
     <section id="screen-s2rank" class="screen" aria-label="시즌 2 랭킹">
       <header class="bar">
         <button class="icon-btn" data-action="s2rank-back" aria-label="뒤로"><span data-icon="back"></span></button>
-        <h2>🏆 시즌 2 랭킹</h2>
+        <h2>🏆 시즌 <span class="sn-n">2</span> 랭킹</h2>
         <span class="bar-spacer"></span>
       </header>
       <div class="sr-wrap">
@@ -1358,7 +1358,7 @@
       <h3>무엇을 칠까요?</h3>
       <button class="mode-big mb-tiles" data-action="s2-tiles">
         <span class="mb-art mb-art-tiles"><i></i><i></i><i></i><i></i></span>
-        <span class="mb-txt"><span class="mb-live"><i></i>시즌 2 랭킹 중</span><b>피아노 타일</b><small id="mb-tiles-sub">명곡을 타일로 · 바퀴마다 빨라져요</small></span>
+        <span class="mb-txt"><span class="mb-live"><i></i>시즌 <span class="sn-n">2</span> 랭킹 중</span><b>피아노 타일</b><small id="mb-tiles-sub">명곡을 타일로 · 바퀴마다 빨라져요</small></span>
       </button>
       <button class="mode-big mb-drum" data-action="s2-drum">
         <span class="mb-art mb-art-drum"><img alt="" src="assets/mascot/kong_idle.webp" /></span>
@@ -1366,7 +1366,7 @@
       </button>
       <button class="mode-big mb-s3" data-action="s2-s3">
         <span class="mb-art mb-art-s3"><i>?</i></span>
-        <span class="mb-txt"><span class="mb-tag mb-tag-lock">🔒 미공개</span><b>시즌 3</b><small>준비 중이에요</small></span>
+        <span class="mb-txt"><span class="mb-tag mb-tag-lock">🔒 미공개</span><b>시즌 <span class="sn-next">3</span></b><small>준비 중이에요</small></span>
       </button>
       <div class="mb-mini" id="mb-mini">
         <div class="mb-mini-h"><b>미니게임</b><small class="mb-new">NEW</small></div>
@@ -1733,6 +1733,6 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/app.js?v=f51b59bf01" defer></script>
+  <script src="js/app.js?v=6d4f4018a9" defer></script>
 </body>
 </html>

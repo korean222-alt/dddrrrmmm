@@ -1293,6 +1293,239 @@ const LEVELS = [
       'S...X...........',
     ],
   },
+  {
+    // 베토벤 「피아노 소나타 14번 〈월광〉」 3악장 (1801년, 베토벤 1827년 사망 → 퍼블릭 도메인). 올림다단조, 프레스토 아지타토
+    //   음은 piano-midi.de mond_3.mid (GitHub cheriell/ClassicalPianoMIDI-dataset) 에서 16분 칸 그대로 읽음 —
+    //   원곡 1~14마디(밑에서 위로 치솟는 펼침화음 + 꼭대기 화음 두 번 → 알베르티 → 떨림) + 43~52마디(같은 화음 8분 되풀이 맺음 주제)
+    //   + 63~64마디(처음으로 돌아가는 길) + 끝 C#m. melody = 오른손 맨 위 · inner = 오른손 가운데 두 줄·왼손 위 · low = 왼손 맨 아래
+    //   채보: 지옥, 8분 칸 위주 · 엄지 번갈아 16분은 4개 이하로 끊음 · 쌍은 정박만 (tasks/채보-만들때-주의.md), 14마디 낮은 G# = 쿵 연타
+    //   같은 곡이 🎹 타일 곡(TILE_SONGS id 26, TILE_MEL[26])도 됨 — 타일은 원곡 빠르기 165 BPM, 드럼은 144 (15단계보다 빠르면 안 됨)
+    id: 26,
+    extra: true,
+    tag: '🌙', // 화면 표시 「🌙 신곡」 (없으면 🔔)
+    name: '월광 3악장',
+    composer: '베토벤',
+    tagline: '신곡! · 밑에서 위로 치솟는 펼침화음 · 프레스토 아지타토',
+    difficulty: 5,
+    bpm: 144,
+    theme: 'aurora', // 달 뜬 오로라 설원
+    newUntil: '2027-01-07',
+    song: {
+      prog: ['C#m', 'C#m', 'G#', 'G#', 'C#7', 'C#7', 'F#m', 'A7', 'G#', 'C#m', 'G#', 'C#m', 'G#7', 'G#', 'G#m', 'D#7', 'G#m', 'D#7', 'G#m C#m', 'G#m D#', 'G#m', 'D#7', 'G#m', 'D#7', 'G#m', 'G#7', 'C#m'],
+      hat: '................',
+      bass: '................',
+      chord: '................',
+      melody: [
+        '_:4 G#3:1 _:2 G#3:1 C#4:1 _:1 G#3:1 C#4:1 E4:1 G#3:1 C#4:1 E4:1',
+        'G#4:1 C#4:1 E4:1 G#4:1 C#5:1 E4:1 G#4:1 C#5:1 E5:1 G#4:1 C#5:1 E5:1 G#5:1 _:1 G#5:1 _:1',
+        '_:4 G#3:1 _:2 G#3:1 C4:1 _:1 G#3:1 C4:1 D#4:1 G#3:1 C4:1 D#4:1',
+        'G#4:1 C4:1 D#4:1 G#4:1 C5:1 D#4:1 G#4:1 C5:1 D#5:1 G#4:1 C5:1 D#5:1 G#5:1 _:1 G#5:1 _:1',
+        '_:3 G#3:1 C#4:1 _:1 G#3:1 C#4:1 F4:1 G#3:1 C#4:1 F4:1 G#4:1 C#4:1 F4:1 G#4:1',
+        'C#5:1 F4:1 G#4:1 C#5:1 F5:1 G#4:1 C#5:1 F5:1 G#5:1 C#5:1 F5:1 G#5:1 C#6:1 _:1 C#6:1 _:1',
+        '_:3 A3:1 C#4:1 C#4:1 F#4:1 A4:1 C#5:1 C#5:1 F#5:1 A5:1 C#6:1 _:1 C#6:1 _:1',
+        '_:3 G3:1 C#4:1 C#4:1 E4:1 G4:1 C#5:1 C#5:1 E5:1 G5:1 C#6:1 _:1 C#6:1 _:1',
+        'C6:2 G#4:1 G#5:1 G#4:1 G#5:1 A#4:1 G#5:1 C5:1 G#5:1 C#5:1 G#5:1 D#5:1 G#5:1 C5:1 G#5:1',
+        'D#5:1 G#5:1 C#5:1 G#5:1 F#5:1 G#5:1 E5:1 G#5:1 D#5:1 G#5:1 C#5:1 G#5:1 C5:1 G#5:1 A4:1 G5:1',
+        'G#4:1 G#5:1 G#4:1 G#5:1 G#4:1 G#5:1 A#4:1 G#5:1 C5:1 G#5:1 C#5:1 G#5:1 D#5:1 G#5:1 C5:1 G#5:1',
+        'D#5:1 G#5:1 C#5:1 G#5:1 F#5:1 G#5:1 E5:1 G#5:1 D#5:1 G#5:1 C#5:1 G#5:1 C5:1 G#5:1 A4:1 G5:1',
+        'G#4:1 G#5:1 A4:1 G5:1 G#4:1 G#5:1 A4:1 G5:1 G#4:1 G#5:1 A4:1 G5:1 G#4:1 G#5:1 A4:1 G5:1',
+        'G#5:2 _:2 G#3:12',
+        'G#4:2 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 A#4:1 _:1 G#4:1 _:1',
+        'G4:2 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1',
+        'D#5:2 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 A#4:1 _:1 G#4:1 _:1',
+        'G4:2 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1',
+        'D#5:1 _:1 D#5:1 _:1 D#5:2 B4:2 _:2 E5:1 _:1 E5:2 C#5:2',
+        '_:2 D#5:1 _:1 D#5:2 B4:2 _:2 D#5:1 _:1 D#5:2 A#4:2',
+        'B4:2 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 A#5:1 _:1 G#5:1 _:1',
+        'G5:2 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 D#6:1 _:1 C#6:1 _:1',
+        'B5:2 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 A#5:1 _:1 G#5:1 _:1',
+        'G5:2 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 D#6:1 _:1 C#6:1 _:1',
+        'B3:1 G#4:1 D#4:1 G#4:1 B3:1 G#4:1 D#4:1 G#4:1 B3:1 G#4:1 D#4:1 G#4:1 B3:1 G#4:1 D#4:1 G#4:1',
+        'C4:1 F#4:1 D#4:1 F#4:1 C4:1 F#4:1 D#4:1 F#4:1 C4:1 F#4:1 D#4:1 F#4:1 C4:1 F#4:1 D#4:1 F#4:1',
+        'C#5:8 _:8',
+      ],
+      // 🎹 왼손 맨 아래
+      low: [
+        'C#2:1 _:1 G#2:1 _:1 C#2:1 _:1 G#2:1 _:1 C#2:1 _:1 G#2:1 _:1 C#2:1 _:1 G#2:1 _:1',
+        'C#2:1 _:1 G#2:1 _:1 C#2:1 _:1 G#2:1 _:1 C#2:1 _:1 G#2:1 _:1 C#2:1 _:1 G#2:1 _:1',
+        'C2:1 _:1 G#2:1 _:1 C2:1 _:1 G#2:1 _:1 C2:1 _:1 G#2:1 _:1 C2:1 _:1 G#2:1 _:1',
+        'C2:1 _:1 G#2:1 _:1 C2:1 _:1 G#2:1 _:1 C2:1 _:1 G#2:1 _:1 C2:1 _:1 G#2:1 _:1',
+        'B1:1 _:1 G#2:1 _:1 B1:1 _:1 G#2:1 _:1 B1:1 _:1 G#2:1 _:1 B1:1 _:1 G#2:1 _:1',
+        'B1:1 _:1 G#2:1 _:1 B1:1 _:1 G#2:1 _:1 B1:1 _:1 G#2:1 _:1 B1:1 _:1 G#2:1 _:1',
+        'A1:1 _:1 A2:1 _:1 A1:1 _:1 A2:1 _:1 A1:1 _:1 A2:1 _:1 A1:1 _:1 A2:1 _:1',
+        'A1:1 _:1 A2:1 _:1 A1:1 _:1 A2:1 _:1 A1:1 _:1 A2:1 _:1 A1:1 _:1 A2:1 _:1',
+        'G#1:2 G#3:2 C4:2 C#4:2 D#4:2 E4:2 F#4:2 D#4:2',
+        'F#4:2 E4:2 A4:2 G#4:2 F#4:2 E4:2 D#4:2 C#4:2',
+        'G#3:2 C4:2 C4:2 C#4:2 D#4:2 E4:2 F#4:2 D#4:2',
+        'F#4:2 E4:2 A4:2 G#4:2 F#4:2 E4:2 D#4:2 C#4:2',
+        'G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1',
+        'G#3:2 _:2 G#1:12',
+        'G#2:2 _:2 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 A#3:1 _:1 B3:1 _:1',
+        'D#3:2 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 B3:1 _:1 A#3:1 _:1',
+        'G#2:2 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 G#3:1 _:1 A#3:1 _:1 B3:1 _:1',
+        'D#3:2 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 B3:1 _:1 A#3:1 _:1',
+        'G#2:1 _:1 G#3:1 _:1 G#3:2 B3:2 C#3:1 _:1 G#3:1 _:1 G#3:2 C#4:2',
+        'D#3:1 _:1 G#3:1 _:1 G#3:2 B3:2 D#3:1 _:1 G3:1 _:1 G3:2 A#3:2',
+        'G#1:2 G#2:1 _:1 G#2:1 _:1 G#2:1 _:1 G#2:1 _:1 G#2:1 _:1 A#2:1 _:1 B2:1 _:1',
+        'D#2:2 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1',
+        'G#1:2 G#2:1 _:1 G#2:1 _:1 G#2:1 _:1 G#2:1 _:1 G#2:1 _:1 A#2:1 _:1 B2:1 _:1',
+        'D#2:2 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1',
+        'G#2:1 G#3:1 D#3:1 G#3:1 G#2:1 G#3:1 D#3:1 G#3:1 G#2:1 G#3:1 D#3:1 G#3:1 G#2:1 G#3:1 D#3:1 G#3:1',
+        'G#2:1 F#3:1 D#3:1 F#3:1 G#2:1 F#3:1 D#3:1 F#3:1 G#2:1 F#3:1 D#3:1 F#3:1 G#2:1 F#3:1 D#3:1 F#3:1',
+        'C#2:8 _:8',
+      ],
+      // 🎹 가운데 줄 (게임 음역 55 밑으로 내려가는 펼침화음 음 · 오른손 둘째·셋째 음 · 왼손 위 음) — 피아노로 작게
+      inner: [
+        [
+          '_:1 G#2:1 C#3:1 E3:1 _:1 C#3:1 E3:1 _:2 E3:1 _:6',
+          '_:16',
+          '_:1 G#2:1 C3:1 D#3:1 _:1 C3:1 D#3:1 _:2 D#3:1 _:6',
+          '_:16',
+          '_:1 C#3:1 F3:1 _:2 F3:1 _:10',
+          '_:16',
+          '_:1 C#3:1 F#3:1 _:13',
+          '_:1 C#3:1 E3:1 _:13',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+        ],
+        [
+          '_:16',
+          '_:12 E5:1 _:1 E5:1 _:1',
+          '_:16',
+          '_:12 D#5:1 _:1 D#5:1 _:1',
+          '_:16',
+          '_:12 G#5:1 _:1 G#5:1 _:1',
+          '_:12 F#5:1 _:1 F#5:1 _:1',
+          '_:12 G5:1 _:1 G5:1 _:1',
+          'G#5:2 _:14',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          'G#4:2 _:14',
+          'D#4:2 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1',
+          'D#4:2 G4:1 _:1 G4:1 _:1 G4:1 _:1 G4:1 _:1 G4:1 _:1 G#4:1 _:1 A#4:1 _:1',
+          'B4:2 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1',
+          'D#4:2 G4:1 _:1 G4:1 _:1 G4:1 _:1 G4:1 _:1 G4:1 _:1 G#4:1 _:1 A#4:1 _:1',
+          'B4:1 _:1 B4:1 _:1 B4:2 G#4:2 _:2 C#5:1 _:1 C#5:2 G#4:2',
+          '_:2 B4:1 _:1 B4:2 G#4:2 _:2 A#4:1 _:1 A#4:2 G4:2',
+          'G#4:2 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 C#5:1 _:1 B4:1 _:1',
+          'A#4:2 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1',
+          'G#5:2 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 C#5:1 _:1 B4:1 _:1',
+          'A#4:2 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1 G5:1 _:1',
+          '_:16',
+          '_:16',
+          'G#4:8 _:8',
+        ],
+        [
+          '_:16',
+          '_:12 C#5:1 _:1 C#5:1 _:1',
+          '_:16',
+          '_:12 C5:1 _:1 C5:1 _:1',
+          '_:16',
+          '_:12 F5:1 _:1 F5:1 _:1',
+          '_:12 C#5:1 _:1 C#5:1 _:1',
+          '_:12 C#5:1 _:1 C#5:1 _:1',
+          'C5:2 _:14',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          'B3:2 _:14',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:16',
+          '_:2 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 A#4:1 _:1 G#4:1 _:1',
+          'G4:2 E5:1 _:1 E5:1 _:1 E5:1 _:1 E5:1 _:1 E5:1 _:1 D#5:1 _:1 C#5:1 _:1',
+          'B4:2 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 A#4:1 _:1 G#4:1 _:1',
+          'G4:2 E5:1 _:1 E5:1 _:1 E5:1 _:1 E5:1 _:1 E5:1 _:1 D#5:1 _:1 C#5:1 _:1',
+          '_:16',
+          '_:16',
+          'E4:8 _:8',
+        ],
+        [
+          '_:16',
+          '_:12 C#3:1 _:3',
+          '_:16',
+          '_:12 C3:1 _:3',
+          '_:16',
+          '_:12 B2:1 _:3',
+          '_:16',
+          '_:16',
+          'G#2:2 C4:2 _:12',
+          '_:16',
+          'C4:2 _:14',
+          '_:16',
+          'C4:1 _:1 C#4:1 _:1 C4:1 _:1 C#4:1 _:1 C4:1 _:1 C#4:1 _:1 C4:1 _:1 C#4:1 _:1',
+          'C4:2 _:2 G#2:12',
+          '_:16',
+          'C#4:2 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1',
+          'G#3:2 _:14',
+          'C#4:2 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1 D#4:1 _:1',
+          '_:2 B3:1 _:1 B3:2 D#4:2 _:2 C#4:1 _:1 C#4:2 E4:2',
+          '_:2 B3:1 _:1 B3:2 D#4:2 _:2 A#3:1 _:1 A#3:2 D#4:2',
+          'G#2:2 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1',
+          'D#3:2 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 B3:1 _:1 A#3:1 _:1',
+          'G#2:2 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1 D#3:1 _:1',
+          'D#3:2 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 C#4:1 _:1 B3:1 _:1 A#3:1 _:1',
+          '_:16',
+          '_:16',
+          'C#3:8 _:8',
+        ],
+      ],
+    },
+    // 💥 연타 구간: 14마디 낮은 G# 을 끄는 동안 쿵
+    rolls: [{ bar: 13, from: 4, len: 10, lane: KICK }],
+    bars: [
+      'X...K.H.S.H.K.H.', // 1  🌙 펼침화음 (밑에서 위로)
+      'K.H.S.H.KSK.C.S.', // 2  꼭대기 화음 두 번
+      'X...K.H.S.H.K.H.', // 3
+      'K.H.KSK.H.S.C.S.', // 4
+      'X...K.H.S.H.K.H.', // 5
+      'K.H.KSK.H.KSK.C.', // 6
+      'T.H.K.H.TSK.C.S.', // 7  곧장 위로
+      'T.H.K.H.TSK.C.H.', // 8
+      'X...K.H.S.K.H.S.', // 9  쾅 + 알베르티
+      'K.H.S.K.H.S.KSKS', // 10
+      'C.H.S.K.H.S.K.H.', // 11
+      'K.H.S.K.H.S.KSKS', // 12
+      'T.S.T.S.T.S.T.S.', // 13 떨림
+      'X...............', // 14 💥 낮은 G# 동안 쿵 연타 (rolls)
+      'B.S.K.S.K.S.K.H.', // 43 맺음 주제 — 같은 화음 되풀이
+      'K.H.K.H.K.S.K.S.', // 44
+      'B.S.K.S.K.S.K.H.', // 45
+      'K.H.K.H.KSKSK.S.', // 46
+      'C.S.K.S.K.H.X.S.', // 47 엇박 화음
+      'K.S.T.S.K.H.T.S.', // 48
+      'X.S.K.S.K.S.K.H.', // 49 옥타브 위
+      'K.H.K.H.KSKSK.S.', // 50
+      'X.S.K.S.K.S.K.H.', // 51
+      'K.H.K.H.K.S.KSKS', // 52
+      'K.H.S.H.K.H.S.H.', // 63 처음으로 돌아가는 길
+      'K.H.S.H.KSKSK.S.', // 64
+      'X...............', // 끝 C#m
+    ],
+  },
 ];
 /** 본편 밖 곡 (🎄 이벤트·🎭 장거리·🔔 신곡): 앞 단계 안 깨도 열림, 총 등수·무제한·멀티 대결 밖 */
 const isSideLevel = (l) => !!(l && (l.xmas || l.long || l.extra));
@@ -1708,7 +1941,7 @@ function levelLabel(lv) {
   const l = typeof lv === 'object' && lv ? lv : getLevel(lv);
   if (l && l.xmas) return '🎄 크리스마스 이벤트';
   if (l && l.long) return '🎭 장거리';
-  if (l && l.extra) return '🔔 신곡';
+  if (l && l.extra) return `${l.tag || '🔔'} 신곡`;
   return `${l ? l.id : lv}단계`;
 }
 
@@ -2253,6 +2486,9 @@ const TILE_SONGS = [
   // 🎹 2026-12-06 신곡 즉흥환상곡 (건의 '피아노 빠른 곡 많이' → 사용자 '빠른 신곡 · 즉흥환상곡'): 타일 전용, 라 캄파넬라처럼 원곡 오른손 16분 피아노 독주
   //   원곡 빠르기 그대로 168 BPM(rps 5.6, 8분 = 한 줄) · 바퀴마다 1→1.3 · 이웃 줄 0.13초(minTap) · 두 칸 7번 · heavy = 낮은 폰 경고
   { id: 104, diff: 5, pplus: true, newUntil: '2026-12-31', tag: '🎹', rps: 5.6, minTap: 0.13, speeds: [1, 1.1, 1.2, 1.3], heavy: true },
+  // 🌙 2026-12-07 신곡 월광 3악장 (드럼 26번과 같은 곡 — charts.js LEVELS 의 extra 곡, 타일 판은 TILE_MEL[26] 피아노 독주)
+  //   원곡 빠르기 165 BPM(rps 5.5, 8분 = 한 줄) · 바퀴마다 1→1.3 · 이웃 줄 0.13초(minTap) · 두 칸 7번 · heavy = 낮은 폰 경고
+  { id: 26, diff: 5, pplus: true, newUntil: '2027-01-07', tag: '🌙', rps: 5.5, minTap: 0.13, speeds: [1, 1.1, 1.2, 1.3], heavy: true },
 ];
 
 /**
@@ -2700,6 +2936,73 @@ const TILE_MEL = {
     ],
     prog: ['C#m',  'C#m',  'F#m',  'G#',  'C#m',  'C#m',  'G# D#',  'G#',  'F#m',  'B E',  'F#m',  'B E',  'F#m',  'B E',  'F#m',  'G#',  'D#',  'D#',  'D#',  'B G#',  'C#m G#',  'E F#m',  'C#m',  'C#m',  'G#'],
   },
+  // 🌙 월광 3악장 타일 판 (2026-12-07): piano-midi.de mond_3.mid 오른손 맨 위 음을 16분 그대로 (드럼 단계 26 의 멜로디는 게임 음역 55 밑을 잘라서 따로)
+  //   원곡 1~14마디(펼침화음 → 알베르티 → 떨림) + 43~52마디(맺음 주제) + 63~64마디(처음으로 돌아가는 길) = 26마디, 끝이 처음과 이어짐
+  //   low = 왼손 맨 아래 · inner = 오른손 둘째·셋째 음·왼손 위 음 (드럼 단계 것 그대로, 피아노로 작게) · solo = 피아노 독주
+  //   tl = 타일 자리 (8분 칸, 'a' = 1·3번 줄 · 'b' = 2·4번 줄 같이 — 꼭대기 화음·쾅 7번), 같은 줄 연속 없음 (바퀴 이음새까지)
+  26: {
+    solo: true,
+    u: 2,
+    bars: [
+      '_:1 G#2:1 C#3:1 E3:1 G#3:1 C#3:1 E3:1 G#3:1 C#4:1 E3:1 G#3:1 C#4:1 E4:1 G#3:1 C#4:1 E4:1',
+      'G#4:1 C#4:1 E4:1 G#4:1 C#5:1 E4:1 G#4:1 C#5:1 E5:1 G#4:1 C#5:1 E5:1 G#5:1 _:1 G#5:1 _:1',
+      '_:1 G#2:1 C3:1 D#3:1 G#3:1 C3:1 D#3:1 G#3:1 C4:1 D#3:1 G#3:1 C4:1 D#4:1 G#3:1 C4:1 D#4:1',
+      'G#4:1 C4:1 D#4:1 G#4:1 C5:1 D#4:1 G#4:1 C5:1 D#5:1 G#4:1 C5:1 D#5:1 G#5:1 _:1 G#5:1 _:1',
+      '_:1 C#3:1 F3:1 G#3:1 C#4:1 F3:1 G#3:1 C#4:1 F4:1 G#3:1 C#4:1 F4:1 G#4:1 C#4:1 F4:1 G#4:1',
+      'C#5:1 F4:1 G#4:1 C#5:1 F5:1 G#4:1 C#5:1 F5:1 G#5:1 C#5:1 F5:1 G#5:1 C#6:1 _:1 C#6:1 _:1',
+      '_:1 C#3:1 F#3:1 A3:1 C#4:1 C#4:1 F#4:1 A4:1 C#5:1 C#5:1 F#5:1 A5:1 C#6:1 _:1 C#6:1 _:1',
+      '_:1 C#3:1 E3:1 G3:1 C#4:1 C#4:1 E4:1 G4:1 C#5:1 C#5:1 E5:1 G5:1 C#6:1 _:1 C#6:1 _:1',
+      'C6:2 G#4:1 G#5:1 G#4:1 G#5:1 A#4:1 G#5:1 C5:1 G#5:1 C#5:1 G#5:1 D#5:1 G#5:1 C5:1 G#5:1',
+      'D#5:1 G#5:1 C#5:1 G#5:1 F#5:1 G#5:1 E5:1 G#5:1 D#5:1 G#5:1 C#5:1 G#5:1 C5:1 G#5:1 A4:1 G5:1',
+      'G#4:1 G#5:1 G#4:1 G#5:1 G#4:1 G#5:1 A#4:1 G#5:1 C5:1 G#5:1 C#5:1 G#5:1 D#5:1 G#5:1 C5:1 G#5:1',
+      'D#5:1 G#5:1 C#5:1 G#5:1 F#5:1 G#5:1 E5:1 G#5:1 D#5:1 G#5:1 C#5:1 G#5:1 C5:1 G#5:1 A4:1 G5:1',
+      'G#4:1 G#5:1 A4:1 G5:1 G#4:1 G#5:1 A4:1 G5:1 G#4:1 G#5:1 A4:1 G5:1 G#4:1 G#5:1 A4:1 G5:1',
+      'G#5:2 _:2 G#3:12',
+      'G#4:2 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 A#4:1 _:1 G#4:1 _:1',
+      'G4:2 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1',
+      'D#5:2 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 B4:1 _:1 A#4:1 _:1 G#4:1 _:1',
+      'G4:2 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1 D#5:1 _:1',
+      'D#5:1 _:1 D#5:1 _:1 D#5:2 B4:2 _:2 E5:1 _:1 E5:2 C#5:2',
+      '_:2 D#5:1 _:1 D#5:2 B4:2 _:2 D#5:1 _:1 D#5:2 A#4:2',
+      'B4:2 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 A#5:1 _:1 G#5:1 _:1',
+      'G5:2 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 D#6:1 _:1 C#6:1 _:1',
+      'B5:2 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 B5:1 _:1 A#5:1 _:1 G#5:1 _:1',
+      'G5:2 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 E6:1 _:1 D#6:1 _:1 C#6:1 _:1',
+      'B3:1 G#4:1 D#4:1 G#4:1 B3:1 G#4:1 D#4:1 G#4:1 B3:1 G#4:1 D#4:1 G#4:1 B3:1 G#4:1 D#4:1 G#4:1',
+      'C4:1 F#4:1 D#4:1 F#4:1 C4:1 F#4:1 D#4:1 F#4:1 C4:1 F#4:1 D#4:1 F#4:1 C4:1 F#4:1 D#4:1 F#4:1',
+    ],
+    low: getLevel(26).song.low.slice(0, 26),
+    inner: getLevel(26).song.inner.slice(1).map((v) => v.slice(0, 26)),
+    tl: [
+      '0.1.2.1.3.2.3.2.', // 1  C#m 펼침화음 (낮은 음 = 왼쪽)
+      '1.0.2.1.3.2.b.2.', // 2  꼭대기 화음 두 번
+      '3.2.1.2.0.1.0.1.', // 3  G# (거울)
+      '2.3.1.2.0.1.a.1.',
+      '0.1.2.1.3.2.3.2.', // 5  C#7/B
+      '1.0.2.1.3.2.b.2.',
+      '0.1.2.3.1.2.b.2.', // 7  F#m/A 곧장 위로
+      '0.1.2.3.1.2.b.0.',
+      'b.0.2.0.1.2.1.0.', // 9  쾅 + 알베르티
+      '2.1.3.2.1.0.1.0.',
+      '1.3.0.1.2.3.2.1.',
+      '2.1.3.2.1.0.1.0.',
+      '1.2.1.2.0.3.0.3.', // 13 G#-A 떨림 (점점 넓게)
+      'a...3...........', // 14 쾅 + 낮은 G# 꾹
+      '1.2.1.3.0.2.1.0.', // 43 맺음 주제 (같은 화음 되풀이 = 0→2→1→3 돌기)
+      '1.3.0.2.1.3.0.2.',
+      '1.0.2.1.3.0.1.0.',
+      '1.3.0.2.1.3.0.2.',
+      '1.3.0.1.3.2.1.0.', // 47 엇박 화음
+      '2.3.0.1.3.2.1.0.',
+      '1.3.0.2.1.3.2.1.', // 49 옥타브 위
+      '0.3.0.2.1.3.2.1.',
+      '0.2.1.3.0.2.1.0.',
+      '1.3.0.2.1.3.2.1.',
+      '0.2.1.3.0.2.1.3.', // 63 낮은 B·높은 D# 번갈아
+      '1.3.0.2.1.3.0.2.', // 64 G#7 → 처음 C#m 으로
+    ],
+    prog: r(0, 25),
+  },
   // 징글벨: 절(달리는 썰매) + 후렴
   3: { bars: [...JINGLE_VERSE, ...r(0, 15)], prog: [...JINGLE_VERSE_PROG, ...r(0, 15)] },
   // 오 수재너: 절 + 후렴, 두 번 (2절)
@@ -2747,7 +3050,7 @@ function tileSource(songId) {
     const p = pl[i];
     return typeof p === 'number' ? progAt(p) : typeof p === 'string' && !/[_:]/.test(p) && /^[A-G]/.test(p) ? p : progAt(i);
   });
-  return { melody, prog, low: f.low || null, tl: f.tl || null, solo: !!f.solo, waltz: f.waltz || null, u: f.u || 0 };
+  return { melody, prog, low: f.low || null, inner: f.inner || null, tl: f.tl || null, solo: !!f.solo, waltz: f.waltz || null, u: f.u || 0 };
 }
 
 /** 한 줄 = 몇 16분 칸: 가장 흔한 음 간격 (1~8) */
@@ -3010,6 +3313,8 @@ function tileLap(songId) {
     // 🎻 왈츠 반주 곡 (3/4 를 이어 붙인 곡): 쿵-짝-짝 · 오케스트라
     if (src.waltz) lap.waltz = src.waltz;
     if (src.solo || src.waltz) lap.low = src.low ? parseMelody(src.low).map((n) => ({ at: n.bar * STEPS_PER_BAR + n.step, bar: n.bar, len: n.len, midi: n.midi })) : [];
+    // 🌙 가운데 줄 (월광 — 오른손 화음 가운데 음·왼손 위 음): 독주 곡에서 피아노로 작게
+    if (src.solo && src.inner) lap.inner = src.inner.flatMap((v) => parseMelody(v).map((n) => ({ at: n.bar * STEPS_PER_BAR + n.step, bar: n.bar, len: n.len, midi: n.midi })));
     if (s.minTap) lap.minTap = s.minTap;
     if (lap.pplus) {
       const two = buildCourse(lap, { laps: 2, party: true });
@@ -3527,6 +3832,7 @@ const SONG_ARC = {
   24: 'build', // 라 캄파넬라 — 종소리로 시작해 끝에 몰아침
   104: 'build', // 🎹 즉흥환상곡
   25: 'bells', // 🔔 캐롤 오브 더 벨즈 — 종소리 하나로 시작해 투티 → 끝은 멀어지는 종소리
+  26: 'hot', // 🌙 월광 3악장 — 처음부터 몰아침 (프레스토 아지타토)
 };
 
 function arcOf(level) {
@@ -4751,6 +5057,12 @@ class SongPlayer {
     } catch {
       this.hiNotes = [];
     }
+    // 🌙 가운데 줄 (월광: 오른손 화음 가운데 음·왼손 위 음) — 여러 줄
+    try {
+      this.innerNotes = Array.isArray(level.song.inner) ? level.song.inner.flatMap((v) => parseMelody(v)) : [];
+    } catch {
+      this.innerNotes = [];
+    }
     this.melodyBars = (level.song.melody || []).length;
     const lanes = levelLanes(level);
     this.mineCrash = lanes.includes(CRASH); // 크래시를 내가 치면 반주 크래시는 쉼
@@ -4942,6 +5254,7 @@ class SongPlayer {
           else a.bass(t, n.midi, d, this.bus);
         }
     if (this.hiNotes && this.hiNotes.length) for (const n of this.hiNotes) if (n.bar === mb && n.step === s) a.stringNote(t, n.midi, Math.max(0.15, n.len * sd * 0.95), this.bus, 0.55 * dyn);
+    if (this.innerNotes.length && a.piano) for (const n of this.innerNotes) if (n.bar === mb && n.step === s) a.pianoNote(t, n.midi, Math.max(0.2, n.len * sd * 1.05), 0.5 * dyn, this.bus);
     // 🎹 두 손 피아노 왼손: 베이스 + 펼친 화음 (pianoLH 곡)
     if (song.pianoLH) {
       const lh = pianoLeftHand(song, mb, s);
@@ -10141,6 +10454,7 @@ const THEME_GROUPS = [
   { from: 23, to: 23, key: 'hall' }, // 🎭 장거리 (네순 도르마)
   { from: 24, to: 24, key: 'hall' }, // 🔔 신곡 라 캄파넬라 (2026-12-01)
   { from: 25, to: 25, key: 'xmas' }, // 🔔 신곡 캐롤 오브 더 벨즈 (2026-12-04)
+  { from: 26, to: 26, key: 'aurora' }, // 🌙 신곡 월광 3악장 (2026-12-07)
 ];
 
 /** 그리그 무제한·레벨업 챌린지: Lv 이 오를 때마다 이 순서로 맵이 바뀜 */
@@ -14413,6 +14727,13 @@ class TileGame {
             const t = T(a0 + nt.at);
             if (t < -0.05) continue;
             ev.push({ t, m: nt.midi, d: Math.max(0.45, (T(a0 + nt.at + nt.len) - t) * 1.05), v: 0.46 + 0.04 * L });
+          }
+          // 🌙 가운데 줄 (월광 화음 가운데 음·왼손 위 음): 멜로디보다 작게
+          for (const nt of lap.inner || []) {
+            if (nt.bar !== b) continue;
+            const t = T(a0 + nt.at);
+            if (t < -0.05) continue;
+            ev.push({ t, m: nt.midi, d: Math.max(0.3, (T(a0 + nt.at + nt.len) - t) * 1.05), v: 0.36 + 0.04 * L });
           }
           continue;
         }
@@ -23931,6 +24252,16 @@ const __m_news = (() => {
 
 const NEWS = [
   {
+    id: '2026-12-07a',
+    date: '12월 7일',
+    title: '🌙 신곡 「월광 3악장」 드럼·타일!',
+    items: [
+      '🥁 드럼 <b>🌙 신곡</b>(지옥)과 🎹 피아노 타일(지옥+)에 베토벤 <b>「월광 소나타 3악장」</b>이 같이 나왔어요',
+      '밑에서 위로 치솟는 <b>펼침화음</b> → 쾅쾅 화음 — 타일은 원곡 빠르기 그대로 <b>피아노 독주</b>',
+      '타일은 <b>✨ PERFECT+</b> · 시즌 2 랭킹에 바로 들어가요',
+    ],
+  },
+  {
     id: '2026-12-06b',
     date: '12월 6일',
     title: '🎹 신곡 「즉흥환상곡」 · PC 키보드',
@@ -27151,7 +27482,7 @@ function renderRankTabs() {
       ? tab('hall-stage', BOARD_LABEL.stage) + tab('hall-endless', BOARD_LABEL.endless)
       : mode === 'endless'
         ? tab(ENDLESS_ID, '♾️ 그리그') + MAIN_LEVELS.filter((l) => !closedLocked(levelEndlessId(l.id))).map((l) => tab(levelEndlessId(l.id), `${l.id}단계 ∞`)).join('')
-        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : l.extra ? '🔔 신곡' : `${l.id}단계`)).join('');
+        : LEVELS.map((l) => tab(l.id, l.xmas ? '🎄 이벤트' : l.long ? '🎭 장거리' : l.extra ? `${l.tag || '🔔'} 신곡` : `${l.id}단계`)).join('');
   const sel = $('#rank-tabs [aria-selected="true"]');
   if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
@@ -27382,7 +27713,7 @@ async function syncServerBests({ force = false } = {}) {
     if (r && r.bests && Object.keys(r.bests).length) save('bests', mergeBests(loadBests(), r.bests));
     if (r && r.tiles && Object.keys(r.tiles).length) {
       const tb = load('tileBest', {}) || {};
-      const srv = load('tileSrvBest2', {}) || {};
+      const srv = tileSrv();
       for (const [id, t] of Object.entries(r.tiles)) {
         const o = tb[id];
         tb[id] = o
@@ -27392,6 +27723,15 @@ async function syncServerBests({ force = false } = {}) {
       }
       save('tileBest', tb);
       save('tileSrvBest2', srv);
+    }
+    // 지난 시즌 기록은 '내 최고'(단계 잠금·별)만 — 서버 최고(tileSrvBest2)엔 안 넣음
+    if (r && r.tilesOld) {
+      const tb = load('tileBest', {}) || {};
+      for (const [id, t] of Object.entries(r.tilesOld)) {
+        const o = tb[id];
+        tb[id] = o ? { ...o, tiles: Math.max(o.tiles || 0, t.tiles || 0), laps: Math.max(o.laps || 0, t.laps || 0), stars: Math.max(o.stars || 0, t.stars || 0), gems: Math.max(o.gems || 0, t.gems || 0) } : t;
+      }
+      save('tileBest', tb);
     }
     save('bestSync', key);
     renderLevels();
@@ -32577,7 +32917,30 @@ const tileTierLocked = (song, best) => !!song && !tileTierOpen(song.diff, best);
 const tileTierMsg = (d) => `${TILE_DIFF[d - 1]} 한 곡 깨면 열려요`;
 const tp = { song: TILE_SONGS[0].id, game: null, runToken: null, last: null, heavyOk: {} };
 
+/**
+ * 📶 서버에 올라간 내 타일 최고 기록 (곡마다) — 이걸 못 넘은 판은 바로 안 보냄
+ *   시즌이 바뀌면 서버도 곡별 기록을 새로 시작하니 비움 (2026-12-07, 안 비우면 시즌 3 기록이 늦게·낮게 올라감)
+ */
+function tileSrv() {
+  const n = seasonAt().n;
+  const sn = load('tileSrvSn', null);
+  if (sn !== n) {
+    // 처음(표시 없음)이고 아직 시즌 2 면 지금 값이 이 시즌 것 → 그대로
+    if (sn != null || n >= 3) save('tileSrvBest2', {});
+    save('tileSrvSn', n);
+  }
+  return load('tileSrvBest2', {}) || {};
+}
+/** 🏆 화면 글자 속 시즌 번호 (2026-12-07: 12-17 에 시즌 3 으로 넘어가도 「시즌 2」가 남지 않게) */
+function seasonNums() {
+  const n = seasonAt().n;
+  $$('.sn-n').forEach((el) => (el.textContent = n));
+  $$('.sn-next').forEach((el) => (el.textContent = n + 1));
+  const gm = $('#gift-msg');
+  if (gm) gm.placeholder = `예) 다들 고마워요! 시즌 ${n}에서 만나요`;
+}
 function refreshHome2() {
+  seasonNums();
   if (!s2On()) return;
   $$('.coin-num2').forEach((el) => (el.textContent = fmt(getCoins())));
   $$('.gem-num').forEach((el) => (el.textContent = fmt(gemTotal())));
@@ -32585,7 +32948,7 @@ function refreshHome2() {
   if (gd) $('#gear-dot2').hidden = $('#gear-dot3').hidden = gd.hidden;
   refreshMeChip();
   const sn = seasonAt();
-  $('#s2-start-sub').textContent = sn.n >= 2 && sn.end ? seasonLeftText().replace(/^🏆 /, '🎹 ') : '🎹 시즌 2 랭킹 진행 중';
+  $('#s2-start-sub').textContent = sn.n >= 2 && sn.end ? seasonLeftText().replace(/^🏆 /, '🎹 ') : `🎹 시즌 ${sn.n} 랭킹 진행 중`;
   // 📅 출석·퀘스트·오늘의 노래·다 같이 퀘스트는 아래 탭 「이벤트」 화면 (2026-11-27 첫 화면 깔끔하게)
   const a = attView();
   const qv = questView();
@@ -32712,6 +33075,7 @@ const TILE_INFO = {
   102: '웨일스 지방의 새해 노래 멜로디에 1862년 영어 가사가 붙은 캐럴이에요. 「팔라라라라」 후렴은 원래 하프 소리를 흉내 낸 거래요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   103: '영국 서쪽 지방에서 크리스마스에 집집마다 돌며 부르던 민요예요. 노래 중간에 「무화과 푸딩 가져와요!」 라고 조르는 가사가 있어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   104: '쇼팽이 1834년에 쓴 피아노곡이에요. 오른손이 쉴 새 없이 16분음표로 몰아치는 동안 왼손은 셋잇단으로 흘러 두 손 박자가 서로 엇갈려요. 쇼팽은 이 곡을 마음에 들어 하지 않아 생전엔 내지 않았고, 세상을 떠난 뒤에 나왔어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
+  26: '베토벤이 1801년에 쓴 피아노 소나타 14번 〈월광〉의 마지막 3악장이에요. 조용한 1악장과 달리 밑에서 위로 치솟는 펼침화음과 두 번의 큰 화음으로 몰아쳐요. 〈월광〉이라는 이름은 베토벤이 아니라 그가 죽은 뒤 한 평론가가 1악장을 듣고 달빛 비친 호수 같다고 해서 붙었어요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
   101: '비발디가 1725년에 낸 바이올린 협주곡 「사계」 중 봄 1악장이에요. 악보에 봄을 노래하는 시를 적어 두었고, 중간에 바이올린이 새소리를 흉내 내요. ✨ 이 곡엔 PERFECT+ 가 있어요.',
 };
 /** 🌸 신곡 (newUntil 날짜까지, 한국 시간): 오늘의 노래 자리에 먼저 · 곡 줄에 신곡 딱지 */
@@ -32761,7 +33125,7 @@ function renderTiles() {
   const hst = bestStars(hb);
   $('#tl-hero').innerHTML = `<button class="tl-hero-card" data-tplay="${hot.id}" style="--h:${TILE_HUES[hi % TILE_HUES.length]}">
       <span class="tl-hero-fall"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? `${hot.tag || '🌸'} 신곡 · ✨ PERFECT+` : '오늘의 노래 · 시즌 2 랭킹 중'}</span>
+      <span class="tl-hero-tag"><span class="live-dot"></span>${tileIsNew(hot) ? `${hot.tag || '🌸'} 신곡 · ✨ PERFECT+` : `오늘의 노래 · 시즌 ${seasonAt().n} 랭킹 중`}</span>
       <b class="tl-hero-name">${escapeHtml(hs.level.name)}</b>
       <small class="tl-hero-sub">${escapeHtml(hs.level.composer)} ${diffBadge(hot.diff, true)}${hb ? ` · 내 최고 ${fmt(hb.tiles)}` : ''}</small>
       <span class="tl-hero-stars">${tileStarsHtml(hst.stars, hst.gems)}</span>
@@ -33207,13 +33571,13 @@ async function tileEnd(r) {
   if (r.tiles <= 0) return;
   if (!tp.runToken) {
     // 판 시작 때 서버 연결이 안 돼 판 토큰이 없음 → 이 판은 랭킹에 못 올림 (조용히 넘기면 '내 최고'와 랭킹이 달라 보임)
-    const known = (load('tileSrvBest2', {}) || {})[r.songId];
+    const known = (tileSrv())[r.songId];
     if (known == null || r.tiles > known) say('📶 판 시작 때 서버 연결이 안 돼서 이번 판은 랭킹에 못 올렸어요');
     return;
   }
   // 📉 서버에 올라간 내 최고 기록을 못 넘은 판은 바로 안 보냄 (Worker 요청 아끼기, 2026-11-27 무료 한도 점검)
   //   토큰은 다음 판에 그대로 쓰고, 코인은 5분 또는 5판마다 한 번 몰아서 보냄 (코인이 너무 오래 폰에만 있지 않게)
-  const srv = load('tileSrvBest2', {}) || {};
+  const srv = tileSrv();
   const known = srv[r.songId];
   const k = tp.keep && tp.keep.tok === tp.runToken ? tp.keep : null;
   if (known != null && r.tiles <= known && k) {
@@ -33237,7 +33601,7 @@ async function tileEnd(r) {
     }
     refreshCoins();
     if (out.preview) say('👀 미리보기 · 시즌 2 가 열리면 랭킹에 올라가요');
-    else if (out.improved && out.rank) say(`🏆 시즌 2 랭킹 <b>${out.rank}위</b>!`);
+    else if (out.improved && out.rank) say(`🏆 시즌 ${seasonAt().n} 랭킹 <b>${out.rank}위</b>!`);
     else if (out.improved) say(out.over ? '🏆 랭킹에 올라갔어요 · 200위 밖' : '🏆 랭킹에 올라갔어요!');
     else say(`내 최고 기록 ${fmt(out.best)}점 그대로예요`);
     retryTilePend();
@@ -33284,7 +33648,7 @@ async function retryTilePend() {
         const out = await state.api.submitScore(p.body);
         delete m[id];
         if (out && Number.isFinite(out.best) && !out.preview) {
-          const srv = load('tileSrvBest2', {}) || {};
+          const srv = tileSrv();
           srv[id] = out.best;
           save('tileSrvBest2', srv);
         }
@@ -34070,7 +34434,7 @@ function renderProf() {
   const it = cleanIntro(c.intro);
   const rank = c.rank ? (String(c.rank).endsWith('+') ? `${c.rank.replace('+', '')}등 밖` : `${c.rank}등`) : '-';
   $('#prof-body').innerHTML = `<div class="prof-top"><span class="prof-av">${avatarHtml(c.av, c.username, 'av-lg')}</span><h2>${escapeHtml(c.username)}</h2>${it ? `<p class="me-intro-line">${introHtml(it)}</p>` : '<p class="prof-none">아직 소개가 없어요</p>'}</div>
-    <div class="me-stats prof-stats"><div><small>시즌 2 순위</small><b>${rank}</b></div><div><small>타일 총합</small><b>${fmt(c.score || 0)}</b></div><div><small>친 곡</small><b>${c.n || 0}곡</b></div></div>
+    <div class="me-stats prof-stats"><div><small>시즌 ${seasonAt().n} 순위</small><b>${rank}</b></div><div><small>타일 총합</small><b>${fmt(c.score || 0)}</b></div><div><small>친 곡</small><b>${c.n || 0}곡</b></div></div>
     ${c.me
       ? ''
       : c.friend
@@ -34224,7 +34588,7 @@ async function renderFriends(force) {
       rq.map((c, i) => `<div class="sr-row fr-row fr-req"><span class="r">📨</span>${avatarHtml(c.av, c.username, 'av-sm')}<span class="n" data-freq="${i}">${escapeHtml(c.username)}</span><span class="s fr-req-btns"><button class="btn btn-primary" data-frok="${i}">수락</button><button class="btn btn-ghost" data-frno="${i}">거절</button></span></div>`).join('')
     : '';
   if (!others.length) {
-    box.innerHTML = '<p class="sr-empty">아직 친구가 없어요<br><small>위에서 닉네임으로 찾거나, 랭킹에서 프로필을 누르고 「친구 요청」</small></p><button class="btn btn-ghost" data-action="s2-rank">🏆 시즌 2 랭킹 보기</button>';
+    box.innerHTML = '<p class="sr-empty">아직 친구가 없어요<br><small>위에서 닉네임으로 찾거나, 랭킹에서 프로필을 누르고 「친구 요청」</small></p><button class="btn btn-ghost" data-action="s2-rank">🏆 시즌 ' + seasonAt().n + ' 랭킹 보기</button>';
     return;
   }
   box.innerHTML = fr.list
@@ -34595,7 +34959,7 @@ const ACTIONS = {
     renderLevels();
     show('screen-levels');
   },
-  's2-s3': () => toast('🔒 시즌 3은 아직 비밀이에요 · 곧 공개할게요!', 2600),
+  's2-s3': () => toast(`🔒 시즌 ${seasonAt().n + 1}${[2, 4, 5, 9].includes((seasonAt().n + 1) % 10) ? '는' : '은'} 아직 비밀이에요 · 곧 공개할게요!`, 2600),
   's2-quests': () => openS2Q(),
   's2-more': () => openModal('modal-more'),
   'close-more': () => closeModal('modal-more'),

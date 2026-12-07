@@ -503,6 +503,19 @@ export function createHandler(cfg, { store, meter = null }) {
         await store.setSetting(flag, String(now));
         memo.delete('hall:list');
       }
+      // 🗄 끝난 시즌(2부터)의 타일·패드 곡별 기록을 scores_old 로 (2026-12-07) — 다음 시즌은 곡별 랭킹·'내 최고'도 새로
+      //   실패하면 이 서버는 다음 요청에 다시 해 봄 (hallDone 에 안 넣음)
+      if (n >= 2 && store.archiveSeasonScores && !(await store.getSetting(`arch:done:${n}`))) {
+        try {
+          const end = SEASONS.find((x) => x.n === n).end;
+          const moved = await store.archiveSeasonScores(n, end);
+          await store.setSetting(`arch:done:${n}`, String(moved));
+          memo.clear();
+        } catch (e) {
+          console.error('[archive]', e);
+          continue;
+        }
+      }
       hallDone.add(n);
     }
   }
@@ -1196,7 +1209,9 @@ export function createHandler(cfg, { store, meter = null }) {
       const pl = await getPlayer(request);
       if (!pl) return json(401, { error: 'verify_required' });
       const rows = await store.scoresOf(pl.igsid);
-      return json(200, { bests: bestsFromScores(rows.filter((r) => !isTileSlot(r.level))), tiles: tileBestsFromScores(rows) });
+      // 지난 시즌 타일 기록(scores_old)은 '내 최고'·단계 잠금용으로만 (폰이 서버 최고로 안 씀)
+      const old = store.oldScoresOf ? await store.oldScoresOf(pl.igsid) : [];
+      return json(200, { bests: bestsFromScores(rows.filter((r) => !isTileSlot(r.level))), tiles: tileBestsFromScores(rows), ...(old.length ? { tilesOld: tileBestsFromScores(old) } : {}) });
     }
 
     if (p === '/api/me' && m === 'GET') {

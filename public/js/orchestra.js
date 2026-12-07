@@ -42,6 +42,7 @@ export const SONG_ARC = {
   24: 'build', // 라 캄파넬라 — 종소리로 시작해 끝에 몰아침
   104: 'build', // 🎹 즉흥환상곡
   25: 'bells', // 🔔 캐롤 오브 더 벨즈 — 종소리 하나로 시작해 투티 → 끝은 멀어지는 종소리
+  26: 'hot', // 🌙 월광 3악장 — 처음부터 몰아침 (프레스토 아지타토)
 };
 
 export function arcOf(level) {

@@ -813,6 +813,35 @@ END $$`);
     const rows = await this.q('SELECT level, score, grade, max_combo FROM scores WHERE igsid = $1', [igsid]);
     return rows.map((r) => ({ level: Number(r.level), score: Number(r.score), grade: r.grade || null, maxCombo: Number(r.max_combo) || 0 }));
   }
+  /**
+   * 🏆 시즌이 끝나면 그 시즌 타일·패드 곡별 기록(scores 3000~4999칸)을 scores_old 로 옮김 (2026-12-07)
+   *   — 시즌 3 은 타일 기록을 새로 (곡별 랭킹·'내 최고'·등수가 시즌 총합과 같은 시즌 기준이 되게). 끝난 뒤 친 기록(at > end)은 안 건드림
+   *   여러 서버가 같이 돌려도 같음 (이미 옮긴 줄은 건너뜀). 표는 처음 쓸 때 만듦
+   */
+  async archiveSeasonScores(season, end, lo = 3000, hi = 5000) {
+    await this.q(
+      `CREATE TABLE IF NOT EXISTS scores_old (season INTEGER NOT NULL, igsid TEXT NOT NULL, level INTEGER NOT NULL, score BIGINT NOT NULL,
+         grade TEXT, max_combo INTEGER, at BIGINT NOT NULL, chk TEXT, PRIMARY KEY (igsid, level, season))`,
+      []
+    );
+    await this.q(
+      `INSERT INTO scores_old (season, igsid, level, score, grade, max_combo, at, chk)
+       SELECT $1, igsid, level, score, grade, max_combo, at, chk FROM scores WHERE level >= $3 AND level < $4 AND at <= $2
+       ON CONFLICT DO NOTHING`,
+      [season, end, lo, hi]
+    );
+    const r = await this.q('DELETE FROM scores WHERE level >= $2 AND level < $3 AND at <= $1 RETURNING igsid', [end, lo, hi]);
+    return r.length;
+  }
+  /** 지난 시즌에 옮겨 둔 내 타일·패드 기록 (곡마다 가장 높은 것) — 표가 없으면 [] */
+  async oldScoresOf(igsid) {
+    try {
+      const rows = await this.q('SELECT level, MAX(score) AS score, MAX(grade) AS grade FROM scores_old WHERE igsid = $1 GROUP BY level', [igsid]);
+      return rows.map((r) => ({ level: Number(r.level), score: Number(r.score), grade: r.grade || null, maxCombo: 0 }));
+    } catch {
+      return [];
+    }
+  }
 
   /** 게스트 기록을 인증된 플레이어로 옮김 (단계별 더 높은 점수만 남김) */
   async moveScores(from, to) {

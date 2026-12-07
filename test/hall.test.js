@@ -160,3 +160,27 @@ test('🕵 핵 의심 지표: 겹친 판·고단계 만점 잡고, 평범한 기
   assert.equal(rd.risk, 0);
   assert.equal(rd.items.filter((x) => x.copied).length, 7);
 });
+
+test('🗄 시즌이 끝나면 타일·패드 곡별 기록을 scores_old 로 옮김 (시즌 3 은 곡별 기록도 새로, 2026-12-07)', async () => {
+  const { json, pg, d1 } = await stores();
+  const end = SEASONS[1].end;
+  for (const [name, s] of Object.entries({ json, pg, d1 })) {
+    await s.upsertPlayer('a', { username: '쿵왕', ig: 'a_ig' });
+    await s.setChecked('a', true);
+    await s.recordScore('a', 5, { score: 777, grade: 'A', maxCombo: 1, at: end - 1000 }); // 드럼은 그대로
+    await s.recordScore('a', 3001, { score: 500, grade: 'L2', maxCombo: 1, at: end - 1000 });
+    await s.recordScore('a', 4001, { score: 9_990_000, grade: '0', maxCombo: 1, at: end - 1000 });
+    await s.recordScore('a', 3002, { score: 300, grade: 'L1', maxCombo: 1, at: end + 5000 }); // 끝난 뒤 친 것 = 남김
+    assert.equal(await s.archiveSeasonScores(2, end), 2, name);
+    assert.equal(await s.archiveSeasonScores(2, end), 0, name + ' 두 번 해도 같음');
+    const left = (await s.scoresOf('a')).map((r) => r.level).sort((x, y) => x - y);
+    assert.deepEqual(left, [5, 3002], name);
+    const old = (await s.oldScoresOf('a')).sort((x, y) => x.level - y.level);
+    assert.deepEqual(old.map((r) => [r.level, r.score, r.grade]), [[3001, 500, 'L2'], [4001, 9_990_000, '0']], name);
+    // 새 시즌 첫 판은 예전보다 낮아도 '최고'로 들어감
+    const r = await s.recordScore('a', 3001, { score: 100, grade: 'L0', maxCombo: 1, at: end + 9000 });
+    assert.equal(r.improved, true, name);
+    assert.equal((await s.leaderboard(3001, 10)).rows[0].score, 100, name);
+    assert.deepEqual(await (name === 'json' ? s.oldScoresOf('없음') : s.oldScoresOf('없음')), [], name);
+  }
+});

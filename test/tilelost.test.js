@@ -66,3 +66,23 @@ test('🩹 /api/runs 에 tlost 얹으면 타일 랭킹에 (더 높을 때만, �
   const r2 = (await c('POST', '/api/runs', { level: 't4', tlost: [{ song: 4, tiles: 1000, laps: 0, at }] })).json;
   assert.equal(r2.tlost.best['4'], c4.points);
 });
+
+test('🗄 시즌 2 가 끝나면 타일 곡별 랭킹은 새로 · 예전 기록은 my-bests 의 tilesOld 로만 (2026-12-07)', async () => {
+  const { SEASONS } = await import('../public/js/season.js');
+  const c = client();
+  assert.equal((await c('POST', '/api/guest', { name: '시즌넘김', ig: 'season.next' })).status, 200);
+  const c4 = tileCourse(4);
+  await c('POST', '/api/runs', { level: 't4', tlost: [{ song: 4, tiles: c4.points - 5, laps: 4, at }] });
+  assert.ok((await c('GET', '/api/leaderboard?level=t4')).json.entries.length >= 1);
+  const real = Date.now;
+  Date.now = () => SEASONS[1].end + 60_000;
+  try {
+    assert.equal((await c('GET', '/api/hall')).status, 200);
+    assert.equal((await c('GET', '/api/leaderboard?level=t4')).json.entries.length, 0);
+    const mb = (await c('GET', '/api/my-bests')).json;
+    assert.deepEqual(mb.tiles, {});
+    assert.equal(mb.tilesOld['4'].tiles, c4.points - 5);
+  } finally {
+    Date.now = real;
+  }
+});

@@ -478,6 +478,30 @@ export class JsonStore {
     const p = this.data.players[igsid];
     return Object.entries((p && p.bests) || {}).map(([lv, b]) => ({ level: Number(lv), score: b.score, grade: b.grade || null, maxCombo: b.maxCombo || 0 }));
   }
+  /** 🏆 시즌이 끝나면 그 시즌 타일·패드 곡별 기록을 따로 옮김 (pgstore 와 같음) */
+  archiveSeasonScores(season, end, lo = 3000, hi = 5000) {
+    const old = (this.data.scoresOld ||= []);
+    let n = 0;
+    for (const p of Object.values(this.data.players)) {
+      for (const [lv, b] of Object.entries(p.bests || {})) {
+        const l = Number(lv);
+        if (l < lo || l >= hi || (b.at || 0) > end) continue;
+        if (!old.some((o) => o.season === season && o.igsid === p.igsid && o.level === l)) old.push({ season, igsid: p.igsid, level: l, ...b });
+        delete p.bests[lv];
+        n++;
+      }
+    }
+    if (n) this._save();
+    return n;
+  }
+  oldScoresOf(igsid) {
+    const by = {};
+    for (const o of this.data.scoresOld || []) {
+      if (o.igsid !== igsid) continue;
+      if (!by[o.level] || o.score > by[o.level].score) by[o.level] = { level: o.level, score: o.score, grade: o.grade || null, maxCombo: 0 };
+    }
+    return Object.values(by);
+  }
 
   /** 게스트 기록을 인증된 플레이어로 옮김 (단계별 더 높은 점수만 남김) */
   moveScores(from, to) {
