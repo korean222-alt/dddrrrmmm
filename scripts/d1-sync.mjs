@@ -684,6 +684,22 @@ async function main() {
     console.log('\n오늘', kst(now));
     return;
   }
+  if (cmd === 'suggest') {
+    // 💬 최근 건의 읽기 (2026-12-07, 읽기만): 저장소가 공개라 로그에 그대로 찍으면 남이 봄 → ARG = RSA 공개키(PEM 을 base64 로)
+    //   로 감싸서 한 줄만 찍음 (AES-256-GCM 키를 RSA-OAEP 로). Claude 가 가진 비밀키로만 풀림. ARG 없으면 수만 찍음.
+    const { publicEncrypt, randomBytes, createCipheriv, constants } = await import('node:crypto');
+    const days = 14, from = Date.now() - days * 86400000;
+    const rows = await d1.q(`SELECT id, at, kind, body, nick, contact, done_at FROM suggestions WHERE at >= ? ORDER BY at DESC LIMIT 400`, [from]);
+    console.log(`최근 ${days}일 건의 ${rows.length}개`);
+    const pem = String(env.ARG || '').trim();
+    if (!pem) return;
+    const key = randomBytes(32), iv = randomBytes(12);
+    const c = createCipheriv('aes-256-gcm', key, iv);
+    const body = Buffer.concat([c.update(JSON.stringify(rows), 'utf8'), c.final()]);
+    const ek = publicEncrypt({ key: Buffer.from(pem, 'base64').toString(), padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, key);
+    console.log('ENC ' + [ek, iv, c.getAuthTag(), body].map((b) => b.toString('base64')).join('.'));
+    return;
+  }
   if (cmd === 'playerfind') {
     // 🔎 한 사람 기록 보기 (2026-12-02 건의 '랭킹 기록과 내 최고 기록이 달라요', 읽기만): ARG = 닉네임 일부 또는 igsid
     const a = String(env.ARG || '').replace(/'/g, '').trim();

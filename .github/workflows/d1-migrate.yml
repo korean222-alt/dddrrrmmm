@@ -6,6 +6,7 @@
 #   precopy  : 사이트는 Neon 그대로 두고 D1 에 미리 복사 + 맞춰 보기만 (다음 migrate 는 그 뒤 바뀐 것만 옮겨서 빠름)
 #   verify   : Neon 과 D1 비교 보고만
 #   usage    : D1 오늘(UTC) 쓴 줄 · 하루 어림 (아무것도 안 바꿈)
+#   suggest  : 💬 최근 14일 건의 (읽기만, arg = RSA 공개키 base64 → 로그엔 암호문만)
 #   shop     : 🛒 상점 이용 — 물건별 산 수 · 코인 잔액 분포 (읽기만, 지갑 표 한 번)
 #   reads    : D1 오늘(UTC) 읽은 줄 · 많이 읽은 쿼리 순서 (아무것도 안 바꿈)
 #   backfill : 예전 통계(plays·sessions)를 오늘 남은 D1 쓰기 한도 안에서 조금씩 (매일 한국 07:40 에 자동, 다 끝나면 아무것도 안 함)
@@ -21,7 +22,7 @@ on:
         description: 'prepare / migrate / verify / rollback'
         required: true
         type: choice
-        options: [prepare, insight, precopy, migrate, verify, usage, reads, shop, padfix, padset, lvreset, playerfind, mapfind, mapunhide, mapclean, backfill, rollback, stats-neon, stats-d1]
+        options: [prepare, insight, suggest, precopy, migrate, verify, usage, reads, shop, padfix, padset, lvreset, playerfind, mapfind, mapunhide, mapclean, backfill, rollback, stats-neon, stats-d1]
       arg:
         description: 'padfix: 닉네임|스테이지|시간ms|헛침|콤보 · lvreset: 칸번호,칸번호(|go)'
         required: false
@@ -69,7 +70,7 @@ jobs:
         run: node scripts/d1-sync.mjs usage
 
       - name: 🎹 사라진 맵 찾기 (읽기만)
-        if: inputs.step == 'mapfind' || inputs.step == 'playerfind' || inputs.step == 'insight'
+        if: inputs.step == 'mapfind' || inputs.step == 'playerfind' || inputs.step == 'insight' || inputs.step == 'suggest'
         env:
           ARG: ${{ inputs.arg }}
         run: node scripts/d1-sync.mjs ${{ inputs.step }}
