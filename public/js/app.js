@@ -30636,6 +30636,7 @@ const REEL_PRESETS = {
   campa: { format: 'fail', level: 24, failSec: 12, top: '라 캄파넬라 엄지로 치기', bottom: '이거 깰 수 있는 사람?' },
   xmas: { format: 'quiz', level: 21, bars: 12, top: '이 캐롤 제목 맞혀봐!', bottom: '정답은 영상 끝에 · 댓글로 먼저!' },
   tell: { format: 'fail', level: 15, failSec: 12, top: '윌리엄 텔 서곡 엄지로 치기', bottom: '이거 깰 수 있는 사람?' },
+  bells: { format: 'fail', level: 25, failSec: 18, top: '캐롤 오브 더 벨즈 엄지로 치기', bottom: '친구한테 보내서 시켜 봐' },
 };
 /** 실패 영상 판: 탈락 시점(첫 콩부터 초)을 곡 길이 안으로 */
 function failLevel(lv) {

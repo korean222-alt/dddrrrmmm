@@ -1,4 +1,4 @@
-// 릴스 영상 자동으로 찍기 (2026-12-04): 서버 PORT=8787 node server/index.js 띄우고 NODE_PATH=$(npm root -g) node scripts/reel-record.cjs 나올파일.webm → ffmpeg 로 mp4. 곡·형식·문구는 아래에서 바꿈
+// 릴스 영상 자동으로 찍기 (2026-12-04, 12-09 LV·FAIL·TOP·BOTTOM 환경변수): 서버 PORT=8787 node server/index.js 띄우고 NODE_PATH=$(npm root -g) node scripts/reel-record.cjs 나올파일.webm → ffmpeg 로 mp4. 곡·형식·문구는 아래에서 바꿈
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
@@ -12,11 +12,12 @@ const fs = require('fs');
   await p.click('[data-sgame="drum"]');
   await p.click('[data-format="fail"]');
   await p.waitForTimeout(300);
-  await p.click('[data-studio-level="24"]');
-  await p.selectOption('#fail-secs', '12');
+  const E = process.env;
+  await p.click(`[data-studio-level="${E.LV || 24}"]`);
+  await p.selectOption('#fail-secs', E.FAIL || '12');
   await p.click('#studio-mode [data-mode="auto"]');
-  await p.fill('#studio-top', '라 캄파넬라 엄지로 치기');
-  await p.fill('#studio-bottom', '이거 깰 수 있는 사람?');
+  await p.fill('#studio-top', E.TOP || '라 캄파넬라 엄지로 치기');
+  await p.fill('#studio-bottom', E.BOTTOM || '이거 깰 수 있는 사람?');
   const fc = await p.$('#studio-file'); if (!(await fc.isChecked())) await fc.check();
   console.log('levels', await p.$eval('#studio-levels', e => e.innerText.slice(0, 300)));
   await p.click('[data-action="studio-start"]');
